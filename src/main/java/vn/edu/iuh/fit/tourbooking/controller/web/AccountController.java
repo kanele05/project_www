@@ -25,6 +25,7 @@ import vn.edu.iuh.fit.tourbooking.repository.BookingPassengerRepository;
 import vn.edu.iuh.fit.tourbooking.repository.BookingStatusHistoryRepository;
 import vn.edu.iuh.fit.tourbooking.security.CustomUserDetails;
 import vn.edu.iuh.fit.tourbooking.service.BookingService;
+import vn.edu.iuh.fit.tourbooking.service.DepartureGuaranteeService;
 import vn.edu.iuh.fit.tourbooking.service.PaymentService;
 import vn.edu.iuh.fit.tourbooking.service.ReviewService;
 import vn.edu.iuh.fit.tourbooking.service.UserService;
@@ -41,6 +42,7 @@ public class AccountController {
     private final BookingPassengerRepository bookingPassengerRepository;
     private final BookingStatusHistoryRepository bookingStatusHistoryRepository;
     private final PaymentService paymentService;
+    private final DepartureGuaranteeService guaranteeService;
     private final MessageSource messageSource;
 
     @GetMapping
@@ -130,6 +132,14 @@ public class AccountController {
                                 Model model) {
         var booking = bookingService.getOwnedByCode(code, principal.getId(), principal.isAdmin());
         model.addAttribute("booking", booking);
+        // Tiến độ gom khách theo mã lịch cho các dòng thuộc lịch có ngưỡng (render phía server, JS nối SSE nếu còn GATHERING).
+        java.util.Map<Long, vn.edu.iuh.fit.tourbooking.dto.view.GuaranteeView> guarantees = new java.util.HashMap<>();
+        booking.getDetails().forEach(d -> {
+            if (d.getDeparture().hasThreshold()) {
+                guarantees.put(d.getDeparture().getId(), guaranteeService.toView(d.getDeparture()));
+            }
+        });
+        model.addAttribute("guarantees", guarantees);
 
         model.addAttribute("passengers", bookingPassengerRepository.findByBookingId(booking.getId()));
 

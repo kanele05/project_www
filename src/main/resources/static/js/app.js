@@ -100,6 +100,7 @@ $(function () {
     initDeparturePicker();
     initEmailCheck();
     initCouponCheck();
+    initGuarantee();
 });
 
 function initStickyNav() {
@@ -522,4 +523,152 @@ function initCouponCheck() {
     });
 
     $total.data('base', ($total.text() || '').replace(/[^\d]/g, ''));
+}
+
+// ===== Gom khách: SSE tới /api/departures/{id}/guarantee/stream, lùi về hỏi lại mỗi 5 giây khi SSE lỗi =====
+const GUARANTEE_POLL_MS = 5000;
+
+// Điền bản tiến độ mới vào một khối .guarantee; trả về true nếu lịch có ngưỡng.
+function guaranteeApply(el, view) {
+    el.removeAttribute('aria-busy');
+    if (!view || !view.hasThreshold) {
+        el.hidden = true;
+        return false;
+    }
+    const prevStatus = el.getAttribute('data-status');
+    const prevDeparture = el.getAttribute('data-departure-id');
+    const status = view.status;
+    const lower = String(status).toLowerCase();
+    const fill = function (tpl, a, b) {
+        return (tpl || '').replace('{0}', a).replace('{1}', b);
+    };
+    const part = function (name) {
+        return el.querySelector('[data-g="' + name + '"]');
+    };
+
+    el.hidden = false;
+    el.setAttribute('data-status', status);
+    el.setAttribute('data-departure-id', view.departureId);
+    part('badge').textContent = el.getAttribute('data-l-' + lower) || status;
+    part('count').textContent = fill(el.getAttribute('data-t-progress'), view.bookedSeats, view.minParticipants);
+    part('bar').setAttribute('aria-valuenow', view.percent);
+    part('fill').style.width = view.percent + '%';
+
+    const gathering = status === 'GATHERING';
+    part('remaining').hidden = !gathering;
+    part('remaining').textContent = gathering ? fill(el.getAttribute('data-t-remaining'), view.remaining) : '';
+    part('deadline').hidden = !gathering;
+    part('deadline').textContent = gathering ? fill(el.getAttribute('data-t-deadline'), view.deadlineText) : '';
+    part('hint').textContent = fill(el.getAttribute('data-h-' + lower), view.minParticipants);
+
+    // Hiệu ứng "chốt đoàn" chỉ khi cùng một lịch vừa chuyển sang GUARANTEED (luật .anim-ready nằm trong CSS)
+    if (prevStatus && prevStatus !== 'GUARANTEED' && status === 'GUARANTEED'
+        && String(prevDeparture) === String(view.departureId)) {
+        el.classList.remove('is-celebrate');
+        void el.offsetWidth;
+        el.classList.add('is-celebrate');
+        window.setTimeout(function () {
+            el.classList.remove('is-celebrate');
+        }, 1600);
+    }
+    return true;
+}
+
+// Theo dõi tiến độ của một lịch cho khối el; trả về hàm dừng. onView(view) trả false thì tự dừng.
+function guaranteeWatch(el, departureId, onView) {
+    let source = null;
+    let timer = null;
+    let stopped = false;
+
+    function stop() {
+        stopped = true;
+        if (source) {
+            source.close();
+            source = null;
+        }
+        if (timer) {
+            window.clearInterval(timer);
+            timer = null;
+        }
+    }
+
+    function handle(view) {
+        if (stopped) {
+            return;
+        }
+        const keep = guaranteeApply(el, view);
+        if (onView && onView(view, keep) === false) {
+            stop();
+        }
+    }
+
+    function poll() {
+        $.getJSON('/api/departures/' + departureId + '/guarantee').done(handle);
+    }
+
+    function startPolling() {
+        if (!timer && !stopped) {
+            poll();
+            timer = window.setInterval(poll, GUARANTEE_POLL_MS);
+        }
+    }
+
+    function stopPolling() {
+        if (timer) {
+            window.clearInterval(timer);
+            timer = null;
+        }
+    }
+
+    if (!window.EventSource) {
+        startPolling();
+        return stop;
+    }
+    source = new EventSource('/api/departures/' + departureId + '/guarantee/stream');
+    source.addEventListener('guarantee', function (event) {
+        stopPolling();
+        try {
+            handle(JSON.parse(event.data));
+        } catch (e) {
+            // bản tin hỏng: bỏ qua, chờ bản sau
+        }
+    });
+    source.onopen = stopPolling;
+    source.onerror = startPolling;
+    $(window).on('pagehide', stop);
+    return stop;
+}
+
+// Trang chi tiết tour: theo dõi lịch đang chọn (đổi lịch thì đóng kết nối cũ); trang chi tiết đơn: theo dõi các dòng còn GATHERING.
+function initGuarantee() {
+    const panel = document.querySelector('#guaranteePanel .guarantee');
+    const $list = $('#departureList');
+    if (panel && $list.length) {
+        let stop = null;
+        const watch = function (id) {
+            if (stop) {
+                stop();
+            }
+            stop = guaranteeWatch(panel, id, function (view) {
+                return view.hasThreshold;
+            });
+        };
+        if (!panel.hidden && panel.getAttribute('data-departure-id')) {
+            watch($list.find('input[name="departureId"]:checked').val() || panel.getAttribute('data-departure-id'));
+        }
+        $list.on('change', 'input[name="departureId"]', function () {
+            panel.setAttribute('aria-busy', 'true');
+            watch(this.value);
+        });
+        return;
+    }
+
+    document.querySelectorAll('.guarantee[data-live="true"]').forEach(function (el) {
+        const id = el.getAttribute('data-departure-id');
+        if (id && !el.hidden) {
+            guaranteeWatch(el, id, function (view) {
+                return view.status === 'GATHERING';
+            });
+        }
+    });
 }

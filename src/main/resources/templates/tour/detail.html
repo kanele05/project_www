@@ -258,6 +258,10 @@
                             </div>
                         </div>
 
+                        <!--/* Gom khách của lịch đang chọn: render sẵn cho lịch mặc định, app.js nối SSE và đổi theo lịch được chọn. */-->
+                        <div id="guaranteePanel" class="mt-2"
+                             th:insert="~{fragments/components :: guarantee(${guarantee}, true)}"></div>
+
                         <div class="row g-2 mt-2">
                             <div class="col-6">
                                 <label class="form-label" for="numAdults"

@@ -113,5 +113,41 @@
     </article>
 </div>
 
+<!--/* Khối gom khách của một lịch khởi hành: g là GuaranteeView (null = vỏ rỗng, JS điền sau); live = true thì app.js nối SSE cập nhật. */-->
+<div th:fragment="guarantee(g, live)" class="guarantee"
+     th:with="on=${g != null and g.hasThreshold()}, st=${g != null and g.hasThreshold()} ? ${g.status().name()} : ''"
+     th:hidden="${!on}"
+     th:data-status="${st}"
+     th:data-live="${live}"
+     th:data-departure-id="${g != null} ? ${g.departureId()} : ''"
+     th:data-l-gathering="#{guarantee.status.GATHERING}"
+     th:data-l-guaranteed="#{guarantee.status.GUARANTEED}"
+     th:data-l-underfilled="#{guarantee.status.UNDERFILLED}"
+     th:data-t-progress="#{guarantee.progress}"
+     th:data-t-remaining="#{guarantee.remaining}"
+     th:data-t-deadline="#{guarantee.deadline}"
+     th:data-h-gathering="#{guarantee.hint.GATHERING}"
+     th:data-h-guaranteed="#{guarantee.hint.GUARANTEED}"
+     th:data-h-underfilled="#{guarantee.hint.UNDERFILLED}">
+    <div class="guarantee__head">
+        <span class="guarantee__badge" data-g="badge" aria-live="polite"
+              th:text="${on} ? #{${'guarantee.status.' + st}} : ''">Đang gom khách</span>
+        <span class="guarantee__count" data-g="count"
+              th:text="${on} ? #{guarantee.progress(${g.bookedSeats()}, ${g.minParticipants()})} : ''">7/10 khách</span>
+    </div>
+    <div class="guarantee__bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" data-g="bar"
+         th:aria-valuenow="${on} ? ${g.percent()} : 0" th:aria-label="#{guarantee.aria}">
+        <span class="guarantee__fill" data-g="fill" th:style="'width:' + (${on} ? ${g.percent()} : 0) + '%'"></span>
+    </div>
+    <div class="guarantee__meta">
+        <span data-g="remaining" th:hidden="${st != 'GATHERING'}"
+              th:text="${st == 'GATHERING'} ? #{guarantee.remaining(${g.remaining()})} : ''">còn 3 người nữa</span>
+        <span data-g="deadline" th:hidden="${st != 'GATHERING'}"
+              th:text="${st == 'GATHERING'} ? #{guarantee.deadline(${g.deadlineText()})} : ''">hạn chốt 01/01/2026</span>
+    </div>
+    <p class="guarantee__hint" data-g="hint"
+       th:text="${on} ? #{${'guarantee.hint.' + st}(${g.minParticipants()})} : ''">Gợi ý</p>
+</div>
+
 </body>
 </html>

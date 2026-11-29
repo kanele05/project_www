@@ -2787,3 +2787,178 @@ table th {
         transition: none;
     }
 }
+
+/* 16. Gom khách - tour chắc chắn khởi hành (huy hiệu, thanh tiến độ, hạn chốt) */
+.guarantee {
+    margin-top: .75rem;
+    padding: .8rem .9rem;
+    border: 1px solid var(--sand-300);
+    border-radius: var(--radius-md);
+    background: var(--sand-50);
+}
+
+.guarantee[hidden],
+.guarantee [hidden] {
+    display: none !important;
+}
+
+.guarantee__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .4rem .75rem;
+}
+
+.guarantee__badge {
+    display: inline-block;
+    padding: .2rem .65rem;
+    border: 1px solid var(--turmeric-300);
+    border-radius: var(--radius-pill);
+    background: var(--turmeric-100);
+    color: var(--clay-800);
+    font-size: .78rem;
+    font-weight: 600;
+    line-height: 1.4;
+}
+
+.guarantee__count {
+    color: var(--ink-900);
+    font-size: .9rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.guarantee__bar {
+    height: .55rem;
+    margin: .6rem 0 .45rem;
+    border-radius: var(--radius-pill);
+    background: var(--sand-200);
+    overflow: hidden;
+}
+
+.guarantee__fill {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--turmeric);
+}
+
+.guarantee__meta {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: .2rem .75rem;
+    color: var(--ink-500);
+    font-size: .8rem;
+}
+
+.guarantee__hint {
+    margin: .5rem 0 0;
+    color: var(--ink-500);
+    font-size: .78rem;
+    line-height: 1.45;
+}
+
+.guarantee[data-status="GUARANTEED"] {
+    border-color: var(--jade-300);
+    background: var(--jade-100);
+}
+
+.guarantee[data-status="GUARANTEED"] .guarantee__badge {
+    border-color: var(--jade-600);
+    background: var(--jade-600);
+    color: var(--sand-50);
+}
+
+.guarantee[data-status="GUARANTEED"] .guarantee__bar {
+    background: var(--sand-50);
+}
+
+.guarantee[data-status="GUARANTEED"] .guarantee__fill {
+    background: var(--jade-600);
+}
+
+.guarantee[data-status="UNDERFILLED"] .guarantee__badge {
+    border-color: var(--sand-400);
+    background: var(--sand-200);
+    color: rgb(var(--bs-danger-rgb));
+}
+
+.guarantee[data-status="UNDERFILLED"] .guarantee__fill {
+    background: var(--sand-400);
+}
+
+.guarantee[data-status="UNDERFILLED"] .guarantee__count {
+    color: var(--ink-500);
+}
+
+/* Trang chi tiết đơn: khối gom khách nằm ngay dưới dòng tour, không đường kẻ ngăn */
+.table > tbody > tr.guarantee-row-top > * {
+    border-bottom-width: 0;
+}
+
+.table > tbody > tr.guarantee-row > td {
+    padding-top: 0;
+}
+
+.guarantee-row .guarantee {
+    margin-top: 0;
+}
+
+/* Chuyển động chỉ bật khi JS đã gắn .anim-ready; tắt JS hay giảm chuyển động vẫn thấy đủ nội dung */
+.anim-ready .guarantee,
+.anim-ready .guarantee__badge,
+.anim-ready .guarantee__bar {
+    transition: background-color var(--dur-med) var(--ease-out),
+                border-color var(--dur-med) var(--ease-out),
+                color var(--dur-med) var(--ease-out);
+}
+
+.anim-ready .guarantee__fill {
+    transition: width var(--dur-slower) var(--ease-out),
+                background-color var(--dur-med) var(--ease-out);
+}
+
+@keyframes guarantee-pop {
+    0% { transform: scale(1); }
+    40% { transform: scale(1.12); }
+    100% { transform: scale(1); }
+}
+
+@keyframes guarantee-ring {
+    0% { box-shadow: 0 0 0 0 var(--jade-300); }
+    100% { box-shadow: 0 0 0 .7rem transparent; }
+}
+
+.anim-ready .guarantee.is-celebrate {
+    animation: guarantee-ring 1.2s var(--ease-out);
+}
+
+.anim-ready .guarantee.is-celebrate .guarantee__badge {
+    animation: guarantee-pop .7s var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .anim-ready .guarantee,
+    .anim-ready .guarantee__badge,
+    .anim-ready .guarantee__bar,
+    .anim-ready .guarantee__fill {
+        transition: none;
+    }
+
+    .anim-ready .guarantee.is-celebrate,
+    .anim-ready .guarantee.is-celebrate .guarantee__badge {
+        animation: none;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .guarantee {
+        padding: .7rem .75rem;
+    }
+}
+
+.guarantee[aria-busy="true"] {
+    opacity: .55;
+}

@@ -14,6 +14,7 @@ import vn.edu.iuh.fit.tourbooking.dto.form.TourSearchForm;
 import vn.edu.iuh.fit.tourbooking.entity.Tour;
 import vn.edu.iuh.fit.tourbooking.exception.ResourceNotFoundException;
 import vn.edu.iuh.fit.tourbooking.security.CustomUserDetails;
+import vn.edu.iuh.fit.tourbooking.service.DepartureGuaranteeService;
 import vn.edu.iuh.fit.tourbooking.service.RecommendationService;
 import vn.edu.iuh.fit.tourbooking.service.ReviewService;
 import vn.edu.iuh.fit.tourbooking.service.TourService;
@@ -27,6 +28,7 @@ public class TourController {
     private final ReviewService reviewService;
     private final SemanticSearchService semanticSearchService;
     private final RecommendationService recommendationService;
+    private final DepartureGuaranteeService guaranteeService;
 
     private static final int SIMILAR_LIMIT = 3;
 
@@ -56,7 +58,10 @@ public class TourController {
             throw ResourceNotFoundException.of("tour", id);
         }
         model.addAttribute("tour", tour);
-        model.addAttribute("departures", tourService.findBookableDepartures(id));
+        var departures = tourService.findBookableDepartures(id);
+        model.addAttribute("departures", departures);
+        // Tiến độ gom khách của lịch mặc định (lịch đầu danh sách) để render sẵn phía server; null nếu chưa có lịch.
+        model.addAttribute("guarantee", departures.isEmpty() ? null : guaranteeService.toView(departures.get(0)));
 
         RecommendationService.Recommendation similar = recommendationService.similarTo(id, SIMILAR_LIMIT);
         model.addAttribute("similarTours", similar.tours());

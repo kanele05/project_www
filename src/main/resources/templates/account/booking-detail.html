@@ -44,7 +44,8 @@
                             </thead>
                             <tbody>
 
-                            <tr th:each="d : ${booking.details}">
+                            <th:block th:each="d : ${booking.details}">
+                            <tr th:classappend="${guarantees[d.departure.id] != null} ? 'guarantee-row-top'">
                                 <td>
 
                                     <a class="text-decoration-none"
@@ -64,6 +65,12 @@
                                 <td class="text-end fw-semibold"
                                     th:text="|${#numbers.formatInteger(d.subtotal, 1, 'POINT')} ${#messages.msg('common.currency')}|">0 ₫</td>
                             </tr>
+                            <!--/* Dòng thuộc lịch có ngưỡng: huy hiệu + tiến độ + hạn chốt; còn GATHERING thì nối SSE cập nhật. */-->
+                            <tr th:if="${guarantees[d.departure.id] != null}" class="guarantee-row">
+                                <td colspan="4"
+                                    th:insert="~{fragments/components :: guarantee(${guarantees[d.departure.id]}, ${guarantees[d.departure.id].status().name() == 'GATHERING'})}"></td>
+                            </tr>
+                            </th:block>
                             </tbody>
                             <tfoot>
 
