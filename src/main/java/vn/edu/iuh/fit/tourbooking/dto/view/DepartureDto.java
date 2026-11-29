@@ -14,5 +14,10 @@ public record DepartureDto(Long id,
                            Integer availableSeats,
                            BigDecimal priceAdult,
                            BigDecimal priceChild,
-                           boolean bookable) {
+                           boolean bookable,
+                           int bookedSeats,
+                           Integer minParticipants,
+                           String guaranteeStatus,
+                           LocalDate guaranteeDeadline,
+                           String guaranteeDeadlineText) {
 }

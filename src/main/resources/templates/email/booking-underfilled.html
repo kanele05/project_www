@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+
+<html lang="vi" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Đơn đã huỷ do không đủ khách</title>
+</head>
+<body style="margin:0; padding:24px; background-color:#f4f5f7;
+             font-family:Arial, Helvetica, sans-serif; color:#212529;">
+
+<table role="presentation" cellpadding="0" cellspacing="0" width="100%"
+       style="max-width:640px; margin:0 auto; background-color:#ffffff;
+              border-radius:8px; overflow:hidden;">
+
+    <tr>
+        <td style="background-color:#0d6efd; color:#ffffff; padding:20px 24px;">
+            <h1 style="margin:0; font-size:20px;">IUH Tour Booking</h1>
+        </td>
+    </tr>
+
+    <tr>
+        <td style="padding:24px;">
+            <p style="margin:0 0 12px;"
+               th:text="#{email.underfilled.greeting(${booking.customerName})}">Xin chào,</p>
+            <p style="margin:0 0 20px;"
+               th:text="#{email.underfilled.intro(${departure.tour.name}, ${#temporals.format(departure.departureDate, 'dd/MM/yyyy')}, ${booking.code})}">Rất tiếc, đơn đã huỷ.</p>
+
+            <div th:if="${not #lists.isEmpty(alternatives)}">
+                <p style="margin:0 0 8px; font-weight:bold;" th:text="#{email.underfilled.alternatives}">Lịch khác</p>
+                <ul style="margin:0 0 20px; padding-left:20px;">
+                    <li th:each="a : ${alternatives}" style="margin-bottom:4px;">
+                        <span th:text="${#temporals.format(a.departureDate, 'dd/MM/yyyy')}">01/01/2026</span>
+                        -
+                        <span th:text="|${#numbers.formatInteger(a.priceAdult, 1, 'POINT')} ${#messages.msg('common.currency')}|">0 ₫</span>
+                        <span style="color:#6c757d;"
+                              th:text="'(' + #{email.underfilled.seatsLeft(${a.availableSeats})} + ')'">(còn 5 chỗ)</span>
+                    </li>
+                </ul>
+            </div>
+            <p th:if="${#lists.isEmpty(alternatives)}" style="margin:0 0 20px;"
+               th:text="#{email.underfilled.noAlternatives}">Chưa có lịch khác.</p>
+
+            <p style="margin:0; color:#6c757d;" th:text="#{email.booking.signature}">Đội ngũ IUH Tour Booking</p>
+        </td>
+    </tr>
+
+    <tr>
+        <td style="background-color:#212529; color:#adb5bd; padding:16px 24px; font-size:12px;">
+            <span th:text="#{app.footer.rights}">Đồ án môn học</span>
+        </td>
+    </tr>
+</table>
+
+</body>
+</html>

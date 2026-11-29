@@ -13,6 +13,9 @@ import vn.edu.iuh.fit.tourbooking.repository.TourRepository;
 import vn.edu.iuh.fit.tourbooking.session.Cart;
 import vn.edu.iuh.fit.tourbooking.session.CartItem;
 
+import java.time.LocalDate;
+import java.util.List;
+
 @Service
 @RequiredArgsConstructor
 @Slf4j
@@ -26,6 +29,7 @@ public class CartService {
     private final TourDepartureRepository departureRepository;
     private final TourRepository tourRepository;
     private final AppProperties appProperties;
+    private final DepartureGuaranteeService guaranteeService;
 
     // Lấy giỏ hàng từ session, tạo mới nếu chưa có.
     public Cart getCart(HttpSession session) {
@@ -46,8 +50,11 @@ public class CartService {
         }
         validateGuestNumbers(adults, children);
 
-        TourDeparture departure = departureRepository.findNextBookable(tourId, adults + children,
-                        appProperties.booking().cutoffDays())
+        int cutoffDays = appProperties.booking().cutoffDays();
+        int guaranteeDays = appProperties.booking().guaranteeDaysBefore();
+        TourDeparture departure = departureRepository.findBookable(tourId, LocalDate.now().plusDays(cutoffDays)).stream()
+                .filter(d -> d.hasEnoughSeats(adults + children) && d.isGuaranteeOpen(guaranteeDays))
+                .findFirst()
                 .orElseThrow(() -> new BusinessRuleException("error.cart.noDeparture"));
         return addByDeparture(session, departure.getId(), adults, children);
     }
@@ -63,8 +70,14 @@ public class CartService {
         if (!departure.isBookable(appProperties.booking().cutoffDays()) || !departure.getTour().isActive()) {
             throw new BusinessRuleException("error.cart.notBookable");
         }
+        guaranteeService.requireAcceptingBookings(departure);
 
         Cart cart = getCart(session);
+        List<Long> otherIds = cart.getItems().stream()
+                .map(CartItem::getDepartureId)
+                .filter(id -> !id.equals(departureId))
+                .toList();
+        guaranteeService.requireSeparateOrder(departure, otherIds);
 
         CartItem existing = cart.getItem(departureId);
         int alreadyInCart = existing == null ? 0 : existing.getQuantity();

@@ -19,6 +19,8 @@ public class DepartureMapper {
     private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     public DepartureDto toDto(TourDeparture departure, Long tourId) {
+        LocalDate deadline = departure.hasThreshold()
+                ? departure.guaranteeDeadline(appProperties.booking().guaranteeDaysBefore()) : null;
         return new DepartureDto(
                 departure.getId(),
                 tourId,
@@ -30,7 +32,13 @@ public class DepartureMapper {
                 departure.getAvailableSeats(),
                 departure.getPriceAdult(),
                 departure.getPriceChild(),
-                departure.isBookable(appProperties.booking().cutoffDays()));
+                departure.isBookable(appProperties.booking().cutoffDays())
+                        && departure.isGuaranteeOpen(appProperties.booking().guaranteeDaysBefore()),
+                departure.getBookedSeats(),
+                departure.getMinParticipants(),
+                departure.getGuaranteeStatus() == null ? null : departure.getGuaranteeStatus().name(),
+                deadline,
+                deadline == null ? null : format(deadline));
     }
 
     private String format(LocalDate date) {

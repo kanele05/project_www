@@ -5,6 +5,7 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import vn.edu.iuh.fit.tourbooking.service.DepartureGuaranteeService;
 import vn.edu.iuh.fit.tourbooking.service.StatisticsService;
 
 @Controller
@@ -15,7 +16,10 @@ public class AdminDashboardController {
 
     private static final int TOP_TOUR_LIMIT = 5;
 
+    private static final int AT_RISK_WITHIN_DAYS = 3;
+
     private final StatisticsService statisticsService;
+    private final DepartureGuaranteeService guaranteeService;
 
     @GetMapping
     public String dashboard(Model model) {
@@ -23,6 +27,7 @@ public class AdminDashboardController {
         model.addAttribute("revenueByMonth", statisticsService.revenueByMonth());
         model.addAttribute("topTours", statisticsService.topSellingTours(TOP_TOUR_LIMIT));
         model.addAttribute("recentBookings", statisticsService.recentBookings());
+        model.addAttribute("atRiskDepartures", guaranteeService.findAtRisk(AT_RISK_WITHIN_DAYS));
         return "admin/dashboard";
     }
 }

@@ -9,10 +9,12 @@ import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
 import vn.edu.iuh.fit.tourbooking.config.AppProperties;
 import vn.edu.iuh.fit.tourbooking.entity.Booking;
+import vn.edu.iuh.fit.tourbooking.entity.TourDeparture;
 import vn.edu.iuh.fit.tourbooking.service.EmailService;
 
 import java.io.UnsupportedEncodingException;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 
 @Service
 @ConditionalOnProperty(name = "app.mail.mode", havingValue = "smtp")
@@ -25,6 +27,7 @@ public class SmtpEmailService implements EmailService {
     private final AppProperties appProperties;
     private final BookingEmailRenderer renderer;
     private final WelcomeEmailRenderer welcomeRenderer;
+    private final GuaranteeEmailRenderer guaranteeRenderer;
 
     @Override
     public void sendBookingConfirmation(Booking booking) {
@@ -66,6 +69,35 @@ public class SmtpEmailService implements EmailService {
         } catch (jakarta.mail.MessagingException | UnsupportedEncodingException e) {
 
             log.error("Không gửi được thư chào mừng tới {}: {}", email, e.getMessage());
+        }
+    }
+
+    @Override
+    public void sendDepartureGuaranteed(Booking booking, TourDeparture departure) {
+        sendHtml(booking.getCustomerEmail(), guaranteeRenderer.guaranteedSubject(booking, departure),
+                guaranteeRenderer.guaranteedHtml(booking, departure));
+    }
+
+    @Override
+    public void sendBookingCancelledUnderfilled(Booking booking, TourDeparture departure,
+                                                List<TourDeparture> alternatives) {
+        sendHtml(booking.getCustomerEmail(), guaranteeRenderer.underfilledSubject(booking, departure),
+                guaranteeRenderer.underfilledHtml(booking, departure, alternatives));
+    }
+
+    // Gửi một thư HTML qua SMTP; lỗi gửi chỉ ghi log.
+    private void sendHtml(String to, String subject, String html) {
+        try {
+            MimeMessage message = mailSender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(message, true, StandardCharsets.UTF_8.name());
+            helper.setFrom(appProperties.mail().from(), appProperties.mail().fromName());
+            helper.setTo(to);
+            helper.setSubject(subject);
+            helper.setText(html, true);
+            mailSender.send(message);
+            log.info("Đã gửi thư gom khách {} tới {}", subject, to);
+        } catch (jakarta.mail.MessagingException | UnsupportedEncodingException e) {
+            log.error("Không gửi được thư gom khách {} tới {}: {}", subject, to, e.getMessage());
         }
     }
 }

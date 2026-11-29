@@ -38,6 +38,9 @@ public class DepartureForm {
     @DecimalMin(value = "0.0", inclusive = false, message = "{validation.departure.priceChild.min}")
     private BigDecimal priceChild;
 
+    @Min(value = 1, message = "{validation.departure.minParticipants.min}")
+    private Integer minParticipants;
+
     private boolean active = true;
 
     public static DepartureForm from(TourDeparture departure) {
@@ -49,6 +52,7 @@ public class DepartureForm {
         form.setTotalSeats(departure.getTotalSeats());
         form.setPriceAdult(departure.getPriceAdult());
         form.setPriceChild(departure.getPriceChild());
+        form.setMinParticipants(departure.getMinParticipants());
         form.setActive(departure.isActive());
         return form;
     }

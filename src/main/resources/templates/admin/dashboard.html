@@ -16,6 +16,45 @@
 
             <div th:replace="~{fragments/components :: alerts}"></div>
 
+            <div class="card border-warning mb-4" id="atRiskDepartures">
+                <div class="card-body">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                        <h2 class="h6 mb-0">
+                            <i class="bi bi-exclamation-triangle text-warning"></i>
+                            <span th:text="#{admin.dashboard.atRisk}">Lịch khởi hành sắp tới hạn chốt mà còn thiếu khách</span>
+                        </h2>
+                        <form method="post" th:action="@{/admin/guarantee/run-check}"
+                              th:data-confirm="#{admin.guarantee.runCheck.confirm}">
+                            <button class="btn btn-sm btn-outline-primary" type="submit">
+                                <i class="bi bi-clock-history"></i>
+                                <span th:text="#{admin.guarantee.runCheck}">Chạy kiểm tra hạn chốt ngay</span>
+                            </button>
+                        </form>
+                    </div>
+                    <p th:if="${#lists.isEmpty(atRiskDepartures)}" class="text-muted small mb-0"
+                       th:text="#{admin.dashboard.atRisk.empty}">Không có.</p>
+                    <ul th:if="${not #lists.isEmpty(atRiskDepartures)}" class="list-unstyled mb-0">
+                        <li th:each="r : ${atRiskDepartures}" class="small py-1 border-top">
+                            <a class="fw-semibold text-decoration-none"
+                               th:href="@{/admin/tours/{tourId}/departures(tourId=${r.tourId()})}"
+                               th:text="${r.tourName()}">Tên tour</a>
+                            <span class="text-muted"
+                                  th:text="|${#temporals.format(r.departureDate(), 'dd/MM/yyyy')}|">01/01/2026</span>
+                            <span th:text="'- ' + #{admin.dashboard.atRisk.line(${r.bookedSeats()}, ${r.minParticipants()}, ${r.missing()})}">7/10 khách</span>
+                            <span class="badge bg-warning text-dark"
+                                  th:if="${r.daysLeft() > 0}"
+                                  th:text="#{admin.dashboard.atRisk.daysLeft(${r.daysLeft()}, ${#temporals.format(r.deadline(), 'dd/MM')})}">còn 2 ngày</span>
+                            <span class="badge bg-warning text-dark"
+                                  th:if="${r.daysLeft() == 0}"
+                                  th:text="#{admin.dashboard.atRisk.today(${#temporals.format(r.deadline(), 'dd/MM')})}">hôm nay</span>
+                            <span class="badge bg-danger"
+                                  th:if="${r.daysLeft() < 0}"
+                                  th:text="#{admin.dashboard.atRisk.overdue(${#temporals.format(r.deadline(), 'dd/MM')})}">quá hạn</span>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
             <div class="row g-3 mb-4">
                 <div class="col-6 col-lg-3">
                     <div class="card h-100">

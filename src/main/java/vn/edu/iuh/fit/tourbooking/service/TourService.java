@@ -119,8 +119,11 @@ public class TourService {
 
     @Transactional(readOnly = true)
     public List<TourDeparture> findBookableDepartures(Long tourId) {
+        int guaranteeDays = appProperties.booking().guaranteeDaysBefore();
         return departureRepository.findBookable(tourId,
-                LocalDate.now().plusDays(appProperties.booking().cutoffDays()));
+                        LocalDate.now().plusDays(appProperties.booking().cutoffDays())).stream()
+                .filter(d -> d.isGuaranteeOpen(guaranteeDays))
+                .toList();
     }
 
     @Transactional(readOnly = true)

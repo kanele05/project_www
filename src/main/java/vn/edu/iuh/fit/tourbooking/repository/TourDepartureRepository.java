@@ -49,4 +49,33 @@ public interface TourDepartureRepository extends JpaRepository<TourDeparture, Lo
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT d FROM TourDeparture d WHERE d.id = :id")
     Optional<TourDeparture> findByIdForUpdate(@Param("id") Long id);
+
+    // Id các lịch còn GATHERING mà ngày đi đã nằm trong tầm hạn chốt (departureDate <= mốc) - đầu vào của bộ hẹn giờ chốt.
+    @Query("""
+            SELECT d.id FROM TourDeparture d
+            WHERE d.guaranteeStatus = vn.edu.iuh.fit.tourbooking.entity.GuaranteeStatus.GATHERING
+              AND d.departureDate <= :maxDepartureDate
+            ORDER BY d.departureDate ASC
+            """)
+    List<Long> findGatheringIdsUpTo(@Param("maxDepartureDate") LocalDate maxDepartureDate);
+
+    // Các lịch GATHERING sắp tới hạn chốt, kèm tour để hiện cảnh báo trên bảng điều khiển.
+    @Query("""
+            SELECT d FROM TourDeparture d JOIN FETCH d.tour
+            WHERE d.guaranteeStatus = vn.edu.iuh.fit.tourbooking.entity.GuaranteeStatus.GATHERING
+              AND d.departureDate <= :maxDepartureDate
+            ORDER BY d.departureDate ASC
+            """)
+    List<TourDeparture> findGatheringWithTourUpTo(@Param("maxDepartureDate") LocalDate maxDepartureDate);
+
+    // Các lịch khác của cùng tour còn mở bán và còn chỗ (dùng để gợi ý khi đơn bị huỷ do thiếu khách).
+    @Query("""
+            SELECT d FROM TourDeparture d
+            WHERE d.tour.id = :tourId AND d.id <> :excludeId
+              AND d.active = true AND d.availableSeats > 0
+              AND d.departureDate >= :minDepartureDate
+            ORDER BY d.departureDate ASC
+            """)
+    List<TourDeparture> findOtherOpen(@Param("tourId") Long tourId, @Param("excludeId") Long excludeId,
+                                      @Param("minDepartureDate") LocalDate minDepartureDate);
 }

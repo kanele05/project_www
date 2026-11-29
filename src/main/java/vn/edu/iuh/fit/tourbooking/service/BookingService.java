@@ -19,9 +19,12 @@ import vn.edu.iuh.fit.tourbooking.entity.BookingDetail;
 import vn.edu.iuh.fit.tourbooking.entity.BookingPassenger;
 import vn.edu.iuh.fit.tourbooking.entity.BookingStatus;
 import vn.edu.iuh.fit.tourbooking.entity.BookingStatusHistory;
+import vn.edu.iuh.fit.tourbooking.entity.GuaranteeStatus;
 import vn.edu.iuh.fit.tourbooking.entity.PassengerType;
 import vn.edu.iuh.fit.tourbooking.entity.TourDeparture;
 import vn.edu.iuh.fit.tourbooking.entity.User;
+import vn.edu.iuh.fit.tourbooking.event.BookingCancelledUnderfilledEvent;
+import vn.edu.iuh.fit.tourbooking.event.DepartureSeatsChangedEvent;
 import vn.edu.iuh.fit.tourbooking.exception.BusinessRuleException;
 import vn.edu.iuh.fit.tourbooking.exception.ResourceNotFoundException;
 import vn.edu.iuh.fit.tourbooking.repository.BookingPassengerRepository;
@@ -57,6 +60,7 @@ public class BookingService {
     private final UserRepository userRepository;
     private final PromotionService promotionService;
     private final PaymentService paymentService;
+    private final DepartureGuaranteeService guaranteeService;
     private final BookingStatusHistoryRepository bookingStatusHistoryRepository;
     private final BookingPassengerRepository bookingPassengerRepository;
     private final ApplicationEventPublisher eventPublisher;
@@ -65,6 +69,8 @@ public class BookingService {
     private final EntityManager entityManager;
 
     private static final int MAX_PASSENGER_NAME_LENGTH = 100;
+
+    public static final String UNDERFILLED_REASON = "Không đủ số khách tối thiểu";
 
     // Khoá bi quan một đơn theo mã rồi refresh - bắt buộc để không đọc nhầm state cũ trong session (gotcha #60).
     private Booking lockBookingByCode(String code) {
@@ -107,6 +113,7 @@ public class BookingService {
         booking.setPaymentMethod(form.getPaymentMethod());
         booking.setNote(form.getNote());
 
+        List<TourDeparture> lockedDepartures = new ArrayList<>();
         for (CartItem item : cart.getItems()) {
 
             TourDeparture departure = departureRepository.findByIdForUpdate(item.getDepartureId())
@@ -116,6 +123,8 @@ public class BookingService {
             if (!departure.isBookable(appProperties.booking().cutoffDays()) || !departure.getTour().isActive()) {
                 throw new BusinessRuleException("error.checkout.notBookable", item.getTourName());
             }
+            guaranteeService.requireAcceptingBookings(departure);
+            lockedDepartures.add(departure);
 
             int seats = item.getQuantity();
             if (!departure.hasEnoughSeats(seats)) {
@@ -124,12 +133,15 @@ public class BookingService {
             }
 
             departure.holdSeats(seats);
+            guaranteeService.evaluate(departure);
+            eventPublisher.publishEvent(new DepartureSeatsChangedEvent(departure.getId()));
             BookingDetail detail = new BookingDetail(departure, item.getNumAdults(), item.getNumChildren());
 
             attachPassengers(detail, findGroup(form, item.getDepartureId()), item);
 
             booking.addDetail(detail);
         }
+        guaranteeService.requireSeparateOrder(lockedDepartures);
 
         PromotionService.CouponCheck coupon = null;
         if (form.getCouponCode() != null && !form.getCouponCode().isBlank()) {
@@ -248,6 +260,13 @@ public class BookingService {
     // Đổi trạng thái đơn theo máy trạng thái; CANCELLED thì trả chỗ + huỷ khoản thu + hoàn 100%, COMPLETED phải qua điều kiện riêng. Luôn ghi một dòng lịch sử.
     @Transactional
     public Booking updateStatus(String code, BookingStatus newStatus, Long changedByUserId, String reason) {
+        return updateStatus(code, newStatus, changedByUserId, reason, "payment.note.refund.adminCancel");
+    }
+
+    // Như updateStatus nhưng cho chọn câu ghi chú của khoản hoàn tiền khi huỷ (ví dụ huỷ do thiếu khách).
+    @Transactional
+    public Booking updateStatus(String code, BookingStatus newStatus, Long changedByUserId, String reason,
+                                String refundNoteKey) {
 
         Booking booking = lockBookingByCode(code);
 
@@ -269,7 +288,7 @@ public class BookingService {
 
             paymentService.cancelPendingForBooking(booking);
 
-            paymentService.refundIfPaid(booking, 100, messages.get("payment.note.refund.adminCancel"));
+            paymentService.refundIfPaid(booking, 100, messages.get(refundNoteKey));
         }
 
         booking.setStatus(newStatus);
@@ -281,6 +300,24 @@ public class BookingService {
 
         log.info("Đơn {}: {} -> {}", code, oldStatus, newStatus);
         return booking;
+    }
+
+    // Huỷ một đơn do lịch khởi hành không đủ khách tối thiểu (đường huỷ có sẵn + hoàn 100%); đơn đã kết thúc thì bỏ qua. Mỗi đơn một giao dịch riêng.
+    @Transactional
+    public boolean cancelForUnderfilled(String code) {
+        Booking booking = bookingRepository.findDetailByCode(code).orElse(null);
+        if (booking == null || booking.getStatus().isFinal()) {
+            return false;
+        }
+        Long departureId = booking.getDetails().stream()
+                .map(BookingDetail::getDeparture)
+                .filter(d -> d.getGuaranteeStatus() == GuaranteeStatus.UNDERFILLED)
+                .map(TourDeparture::getId)
+                .findFirst()
+                .orElse(null);
+        updateStatus(code, BookingStatus.CANCELLED, null, UNDERFILLED_REASON, "payment.note.refund.underfilled");
+        eventPublisher.publishEvent(new BookingCancelledUnderfilledEvent(code, departureId));
+        return true;
     }
 
     @Transactional(readOnly = true)
@@ -322,7 +359,10 @@ public class BookingService {
 
     // Trả lại chỗ đã giữ ở mọi lịch khởi hành của đơn và trả lượt dùng mã giảm giá (nếu có).
     private void releaseHold(Booking booking) {
-        booking.getDetails().forEach(d -> d.getDeparture().releaseSeats(d.getTotalGuests()));
+        booking.getDetails().forEach(d -> {
+            d.getDeparture().releaseSeats(d.getTotalGuests());
+            eventPublisher.publishEvent(new DepartureSeatsChangedEvent(d.getDeparture().getId()));
+        });
         promotionService.releaseUsage(booking);
     }
 
@@ -468,6 +508,7 @@ public class BookingService {
         int delta = (adults + children) - detail.getTotalGuests();
 
         if (delta > 0) {
+            guaranteeService.requireAcceptingBookings(departure);
             if (!departure.hasEnoughSeats(delta)) {
                 throw new BusinessRuleException("error.checkout.notEnoughSeats",
                         detail.getTourNameSnapshot(), departure.getAvailableSeats());
@@ -475,6 +516,10 @@ public class BookingService {
             departure.holdSeats(delta);
         } else if (delta < 0) {
             departure.releaseSeats(-delta);
+        }
+        if (delta != 0) {
+            guaranteeService.evaluate(departure);
+            eventPublisher.publishEvent(new DepartureSeatsChangedEvent(departure.getId()));
         }
 
         detail.setNumAdults(adults);

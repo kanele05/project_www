@@ -115,4 +115,30 @@ public interface BookingRepository extends JpaRepository<Booking, Long>,
               AND b.bookingDate >= :from AND b.bookingDate < :to
             """)
     long countPlacedBetween(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
+
+    // Mã các đơn chưa kết thúc (CHỜ/ĐÃ XÁC NHẬN) có dòng thuộc một lịch khởi hành - đầu vào của việc huỷ do thiếu khách.
+    @Query("""
+            SELECT DISTINCT b.code FROM Booking b JOIN b.details d
+            WHERE d.departure.id = :departureId
+              AND b.status IN (vn.edu.iuh.fit.tourbooking.entity.BookingStatus.PENDING,
+                               vn.edu.iuh.fit.tourbooking.entity.BookingStatus.CONFIRMED)
+            """)
+    List<String> findOpenCodesByDepartureId(@Param("departureId") Long departureId);
+
+    // Mã các đơn chưa huỷ của một lịch khởi hành - người nhận thư "chắc chắn khởi hành".
+    @Query("""
+            SELECT DISTINCT b.code FROM Booking b JOIN b.details d
+            WHERE d.departure.id = :departureId
+              AND b.status <> vn.edu.iuh.fit.tourbooking.entity.BookingStatus.CANCELLED
+            """)
+    List<String> findNotCancelledCodesByDepartureId(@Param("departureId") Long departureId);
+
+    // Mã các đơn còn mở thuộc bất kỳ lịch UNDERFILLED nào - để quét lại đơn sót.
+    @Query("""
+            SELECT DISTINCT b.code FROM Booking b JOIN b.details d
+            WHERE d.departure.guaranteeStatus = vn.edu.iuh.fit.tourbooking.entity.GuaranteeStatus.UNDERFILLED
+              AND b.status IN (vn.edu.iuh.fit.tourbooking.entity.BookingStatus.PENDING,
+                               vn.edu.iuh.fit.tourbooking.entity.BookingStatus.CONFIRMED)
+            """)
+    List<String> findOpenCodesOnUnderfilledDepartures();
 }

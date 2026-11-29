@@ -86,6 +86,8 @@ CREATE TABLE tour_departures (
     price_adult     DECIMAL(15,2) NOT NULL,
     price_child     DECIMAL(15,2) NOT NULL,
     active          BIT(1)           NOT NULL,
+    min_participants INT              NULL,
+    guarantee_status VARCHAR(20)      NULL,
 
     version         BIGINT        NOT NULL,
     created_at      DATETIME(6)       NULL,

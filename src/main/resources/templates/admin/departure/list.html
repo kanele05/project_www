@@ -29,6 +29,16 @@
 
             <div th:replace="~{fragments/components :: alerts}"></div>
 
+            <form class="d-flex align-items-center gap-3 mb-3" method="post"
+                  th:action="@{/admin/guarantee/run-check(tourId=${tour.id})}"
+                  th:data-confirm="#{admin.guarantee.runCheck.confirm}">
+                <button class="btn btn-sm btn-outline-primary text-nowrap" type="submit">
+                    <i class="bi bi-clock-history"></i>
+                    <span th:text="#{admin.guarantee.runCheck}">Chạy kiểm tra hạn chốt ngay</span>
+                </button>
+                <span class="small text-muted" th:text="#{admin.guarantee.runCheck.hint}">Gợi ý</span>
+            </form>
+
             <div class="row g-4">
 
                 <div class="col-lg-8">
@@ -40,6 +50,7 @@
                                     <th th:text="#{admin.departure.departureDate}">Ngày đi</th>
                                     <th th:text="#{admin.departure.returnDate}">Ngày về</th>
                                     <th class="text-center" th:text="#{admin.departure.sold}">Đã bán</th>
+                                    <th th:text="#{admin.departure.guarantee}">Gom khách</th>
                                     <th class="text-end" th:text="#{admin.departure.priceAdult}">Giá người lớn</th>
                                     <th th:text="#{admin.departure.active}">Trạng thái</th>
                                     <th class="text-end">&nbsp;</th>
@@ -47,7 +58,7 @@
                                 </thead>
                                 <tbody>
                                 <tr th:if="${#lists.isEmpty(departures)}">
-                                    <td colspan="6" class="text-center text-muted py-4"
+                                    <td colspan="7" class="text-center text-muted py-4"
                                         th:text="#{admin.departure.empty}">Chưa có lịch khởi hành nào.</td>
                                 </tr>
 
@@ -59,6 +70,17 @@
                                     <td class="text-center small">
                                         <span th:text="${d.bookedSeats}">0</span> /
                                         <span th:text="${d.totalSeats}">30</span>
+                                    </td>
+                                    <td class="small">
+                                        <span th:if="${d.minParticipants == null}" class="text-muted">-</span>
+                                        <th:block th:if="${d.minParticipants != null}">
+                                            <span class="badge" th:classappend="'bg-' + ${d.guaranteeStatus.badgeClass}"
+                                                  th:text="#{${d.guaranteeStatus.messageKey}}">Trạng thái</span>
+                                            <div class="mt-1"
+                                                 th:text="#{guarantee.progress(${d.bookedSeats}, ${d.minParticipants})}">7/10 khách</div>
+                                            <div class="text-muted"
+                                                 th:text="#{admin.guarantee.deadlineOn(${#temporals.format(d.guaranteeDeadline(guaranteeDays), 'dd/MM/yyyy')})}">Hạn chốt 01/01/2026</div>
+                                        </th:block>
                                     </td>
                                     <td class="text-end small"
                                         th:text="|${#numbers.formatInteger(d.priceAdult, 1, 'POINT')} ${#messages.msg('common.currency')}|">0 ₫</td>
@@ -73,6 +95,15 @@
                                            th:title="#{admin.action.edit}">
                                             <i class="bi bi-pencil"></i>
                                         </a>
+                                        <form class="d-inline" method="post"
+                                              th:if="${d.guaranteeStatus != null and d.guaranteeStatus.name() == 'GATHERING'}"
+                                              th:action="@{/admin/tours/{tourId}/departures/{id}/guarantee-now(tourId=${tour.id}, id=${d.id})}"
+                                              th:data-confirm="#{admin.guarantee.guaranteeNow.confirm}">
+                                            <button class="btn btn-sm btn-outline-success" type="submit"
+                                                    th:title="#{admin.guarantee.guaranteeNow}">
+                                                <i class="bi bi-check2-circle"></i>
+                                            </button>
+                                        </form>
                                         <form class="d-inline" method="post"
                                               th:action="@{/admin/tours/{tourId}/departures/{id}/toggle-active(tourId=${tour.id}, id=${d.id})}">
                                             <button class="btn btn-sm btn-outline-warning" type="submit">
@@ -146,6 +177,17 @@
                                     <input class="form-control form-control-sm" type="number" min="0" step="1000"
                                            id="priceChild" th:field="*{priceChild}" th:errorclass="is-invalid">
                                     <div class="invalid-feedback" th:errors="*{priceChild}">Lỗi</div>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="form-label" for="minParticipants"
+                                           th:text="#{admin.departure.minParticipants}">Số khách tối thiểu</label>
+                                    <input class="form-control form-control-sm" type="number" min="1"
+                                           id="minParticipants" th:field="*{minParticipants}" th:errorclass="is-invalid"
+                                           th:readonly="${minLocked}">
+                                    <div class="invalid-feedback" th:errors="*{minParticipants}">Lỗi</div>
+                                    <div class="form-text"
+                                         th:text="${minLocked} ? #{admin.departure.minParticipants.locked} : #{admin.departure.minParticipants.hint}">Gợi ý</div>
                                 </div>
 
                                 <div class="form-check form-switch mb-3">

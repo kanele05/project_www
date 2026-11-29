@@ -67,6 +67,12 @@ public class TourDeparture extends Auditable {
     @Column(name = "active", nullable = false)
     private boolean active = true;
 
+    @Column(name = "min_participants")
+    private Integer minParticipants;
+
+    @Column(name = "guarantee_status", length = 20)
+    private GuaranteeStatus guaranteeStatus;
+
     @Version
     @Column(name = "version", nullable = false)
     private Long version;
@@ -112,6 +118,35 @@ public class TourDeparture extends Auditable {
 
     public int getBookedSeats() {
         return totalSeats - availableSeats;
+    }
+
+    // Lịch này có áp luật ngưỡng tối thiểu (gom khách) không.
+    public boolean hasThreshold() {
+        return minParticipants != null;
+    }
+
+    // Hạn chốt gom khách = ngày khởi hành trừ số ngày cấu hình; nhận đặt đến hết ngày này.
+    public LocalDate guaranteeDeadline(int daysBefore) {
+        return departureDate == null ? null : departureDate.minusDays(daysBefore);
+    }
+
+    // Đang gom khách mà đã qua hạn chốt (chưa chắc đã được bộ hẹn giờ xử lý).
+    public boolean isGatheringPastDeadline(int daysBefore) {
+        return guaranteeStatus == GuaranteeStatus.GATHERING
+                && departureDate != null
+                && LocalDate.now().isAfter(departureDate.minusDays(daysBefore));
+    }
+
+    // Luật gom khách còn cho đặt không: không ngưỡng, đã chắc chắn, hoặc đang gom và chưa quá hạn chốt.
+    public boolean isGuaranteeOpen(int daysBefore) {
+        if (!hasThreshold() || guaranteeStatus == null) {
+            return true;
+        }
+        return switch (guaranteeStatus) {
+            case GUARANTEED -> true;
+            case GATHERING -> !isGatheringPastDeadline(daysBefore);
+            case UNDERFILLED -> false;
+        };
     }
 
     @Override

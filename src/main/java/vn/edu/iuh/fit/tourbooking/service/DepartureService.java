@@ -2,11 +2,13 @@ package vn.edu.iuh.fit.tourbooking.service;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.edu.iuh.fit.tourbooking.dto.form.DepartureForm;
 import vn.edu.iuh.fit.tourbooking.entity.Tour;
 import vn.edu.iuh.fit.tourbooking.entity.TourDeparture;
+import vn.edu.iuh.fit.tourbooking.event.DepartureSeatsChangedEvent;
 import vn.edu.iuh.fit.tourbooking.exception.BusinessRuleException;
 import vn.edu.iuh.fit.tourbooking.exception.ResourceNotFoundException;
 import vn.edu.iuh.fit.tourbooking.repository.BookingDetailRepository;
@@ -25,6 +27,8 @@ public class DepartureService {
     private final TourDepartureRepository departureRepository;
     private final TourRepository tourRepository;
     private final BookingDetailRepository bookingDetailRepository;
+    private final DepartureGuaranteeService guaranteeService;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional(readOnly = true)
     public List<TourDeparture> findByTour(Long tourId) {
@@ -62,7 +66,9 @@ public class DepartureService {
             departure = new TourDeparture(tour, form.getDepartureDate(), form.getReturnDate(),
                     form.getTotalSeats(), form.getPriceAdult(), form.getPriceChild());
         } else {
-            departure = getOfTour(tourId, form.getId());
+            departure = departureRepository.findByIdForUpdate(form.getId())
+                    .filter(d -> d.getTour().getId().equals(tourId))
+                    .orElseThrow(() -> ResourceNotFoundException.of("lịch khởi hành", form.getId()));
             int soldSeats = departure.getBookedSeats();
 
             if (!form.getDepartureDate().equals(departure.getDepartureDate())) {
@@ -87,8 +93,10 @@ public class DepartureService {
             departure.setPriceChild(form.getPriceChild());
         }
         departure.setActive(form.isActive());
+        guaranteeService.applyThreshold(departure, form.getMinParticipants());
 
         TourDeparture saved = departureRepository.save(departure);
+        eventPublisher.publishEvent(new DepartureSeatsChangedEvent(saved.getId()));
         log.info("{} lịch khởi hành {} của tour {}",
                 creating ? "Đã thêm" : "Đã cập nhật", saved.getDepartureDate(), tour.getCode());
         return saved;
