@@ -7,7 +7,10 @@ import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
 import org.springframework.stereotype.Component;
+import vn.edu.iuh.fit.tourbooking.config.AppProperties;
+import vn.edu.iuh.fit.tourbooking.entity.GuaranteeStatus;
 import vn.edu.iuh.fit.tourbooking.entity.Tour;
+import vn.edu.iuh.fit.tourbooking.entity.TourDeparture;
 import vn.edu.iuh.fit.tourbooking.exception.BusinessRuleException;
 import vn.edu.iuh.fit.tourbooking.service.CartService;
 import vn.edu.iuh.fit.tourbooking.service.TourService;
@@ -15,6 +18,7 @@ import vn.edu.iuh.fit.tourbooking.service.TrackingService;
 import vn.edu.iuh.fit.tourbooking.session.CartItem;
 import vn.edu.iuh.fit.tourbooking.util.MessageHelper;
 
+import java.time.LocalDate;
 import java.util.List;
 
 @Component
@@ -32,8 +36,12 @@ public class TourTools {
                             long priceFromVnd, String summary, String url) {
     }
 
+    // Một lịch khởi hành rút gọn cho mô hình: chỗ, giá, tình trạng gom khách và điều kiện đặt cọc (mọi số liệu tính sẵn bằng Java).
     public record DepartureBrief(Long departureId, String date, int seatsLeft,
-                                 long priceAdultVnd, long priceChildVnd) {
+                                 long priceAdultVnd, long priceChildVnd,
+                                 String guaranteeStatus, Integer minParticipants, int bookedSeats,
+                                 int missingToGuarantee, String guaranteeDeadline, Boolean guaranteedIfYouBook,
+                                 boolean depositAvailable, int depositPercent, String balanceDueDate) {
     }
 
     private final SemanticSearchService searchService;
@@ -41,6 +49,7 @@ public class TourTools {
     private final CartService cartService;
     private final TrackingService trackingService;
     private final MessageHelper messages;
+    private final AppProperties props;
 
     @Tool(description = "Tìm tour phù hợp nhu cầu của khách theo ý nghĩa (biển, núi, gia đình, nghỉ dưỡng, ngân sách...). "
             + "Trả về tối đa 5 tour kèm id, giá từ và đường dẫn.")
@@ -52,13 +61,17 @@ public class TourTools {
                 .toList();
     }
 
-    @Tool(description = "Lấy các lịch khởi hành còn chỗ của một tour: id lịch, ngày đi, số chỗ còn, giá người lớn và trẻ em. "
-            + "Luôn gọi công cụ này trước khi nói về ngày đi hoặc số chỗ.")
-    public List<DepartureBrief> getDepartures(@ToolParam(description = "Id của tour (lấy từ searchTours)") Long tourId) {
+    @Tool(description = "Lấy các lịch khởi hành còn chỗ của một tour: id lịch, ngày đi, số chỗ còn, giá người lớn và trẻ em, "
+            + "tình trạng gom khách (đã đặt/tối thiểu, còn thiếu, hạn chốt) và điều kiện đặt cọc. "
+            + "Khách nói số người thì truyền guests để chỉ lấy lịch đủ chỗ. Luôn gọi công cụ này trước khi nói về ngày đi hoặc số chỗ.")
+    public List<DepartureBrief> getDepartures(
+            @ToolParam(description = "Id của tour (lấy từ searchTours)") Long tourId,
+            @ToolParam(required = false, description = "Tổng số khách của nhóm, gồm cả trẻ em; bỏ trống nếu khách chưa nói") Integer guests) {
+        boolean hasGuests = guests != null && guests >= 1;
         return tourService.findBookableDepartures(tourId).stream()
+                .filter(d -> !hasGuests || d.getAvailableSeats() >= guests)
                 .limit(6)
-                .map(d -> new DepartureBrief(d.getId(), d.getDepartureDate().toString(),
-                        d.getAvailableSeats(), d.getPriceAdult().longValue(), d.getPriceChild().longValue()))
+                .map(d -> toBrief(d, hasGuests ? guests : null))
                 .toList();
     }
 
@@ -83,6 +96,24 @@ public class TourTools {
         } catch (BusinessRuleException e) {
             return "Không thêm được: " + messages.of(e);
         }
+    }
+
+    // Dựng DepartureBrief từ entity + cấu hình, không chạm quan hệ LAZY (công cụ chạy ngoài giao dịch).
+    private DepartureBrief toBrief(TourDeparture d, Integer guests) {
+        var booking = props.booking();
+        boolean threshold = d.hasThreshold();
+        boolean gathering = threshold && d.getGuaranteeStatus() != GuaranteeStatus.GUARANTEED;
+        String status = !threshold ? "không áp dụng" : gathering ? "đang gom khách" : "chắc chắn khởi hành";
+        int booked = d.getBookedSeats();
+        int missing = gathering ? Math.max(0, d.getMinParticipants() - booked) : 0;
+        Boolean guaranteedIfYouBook = guests == null ? null : gathering && missing > 0 && missing <= guests;
+        boolean deposit = !d.getDepartureDate().isBefore(LocalDate.now().plusDays(booking.depositMinDays()));
+        return new DepartureBrief(d.getId(), d.getDepartureDate().toString(), d.getAvailableSeats(),
+                d.getPriceAdult().longValue(), d.getPriceChild().longValue(),
+                status, threshold ? d.getMinParticipants() : null, booked, missing,
+                threshold ? d.guaranteeDeadline(booking.guaranteeDaysBefore()).toString() : null,
+                guaranteedIfYouBook, deposit, booking.depositPercent(),
+                deposit ? d.getDepartureDate().minusDays(booking.balanceDueDaysBefore()).toString() : null);
     }
 
     static TourBrief toBrief(Tour tour) {

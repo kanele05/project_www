@@ -5,6 +5,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.context.support.StaticMessageSource;
 import org.springframework.mock.web.MockHttpSession;
+import vn.edu.iuh.fit.tourbooking.config.AppProperties;
+import vn.edu.iuh.fit.tourbooking.entity.GuaranteeStatus;
 import vn.edu.iuh.fit.tourbooking.entity.Tour;
 import vn.edu.iuh.fit.tourbooking.entity.TourDeparture;
 import vn.edu.iuh.fit.tourbooking.exception.BusinessRuleException;
@@ -45,7 +47,8 @@ class TourToolsTest {
         var source = new StaticMessageSource();
         source.addMessage("error.cart.notBookable", java.util.Locale.getDefault(), "Lịch khởi hành này đã đóng bán.");
         source.setUseCodeAsDefaultMessage(true);
-        tools = new TourTools(search, tourService, cartService, tracking, new MessageHelper(source));
+        tools = new TourTools(search, tourService, cartService, tracking, new MessageHelper(source),
+                new AppProperties(null, null, new AppProperties.Booking(2, 24, 3, 7, 50, 5, 30, 10, 3, 2)));
     }
 
     @Test
@@ -65,18 +68,93 @@ class TourToolsTest {
         TourDeparture d = new TourDeparture();
         d.setId(9L);
         d.setDepartureDate(LocalDate.of(2026, 12, 1));
+        d.setTotalSeats(10);
         d.setAvailableSeats(7);
         d.setPriceAdult(BigDecimal.valueOf(3_000_000));
         d.setPriceChild(BigDecimal.valueOf(1_500_000));
         when(tourService.findBookableDepartures(2L)).thenReturn(List.of(d));
 
-        var result = tools.getDepartures(2L);
+        var result = tools.getDepartures(2L, null);
 
         assertThat(result).singleElement().satisfies(b -> {
             assertThat(b.departureId()).isEqualTo(9L);
             assertThat(b.seatsLeft()).isEqualTo(7);
             assertThat(b.priceChildVnd()).isEqualTo(1_500_000L);
         });
+    }
+
+    private static TourDeparture dep(long id, LocalDate date, int total, int available, Integer min, GuaranteeStatus st) {
+        TourDeparture d = new TourDeparture();
+        d.setId(id);
+        d.setDepartureDate(date);
+        d.setTotalSeats(total);
+        d.setAvailableSeats(available);
+        d.setMinParticipants(min);
+        d.setGuaranteeStatus(st);
+        d.setPriceAdult(BigDecimal.valueOf(3_000_000));
+        d.setPriceChild(BigDecimal.valueOf(1_500_000));
+        return d;
+    }
+
+    @Test
+    void gathering_departure_reports_missing_deadline_and_guaranteed_if_you_book() {
+        LocalDate date = LocalDate.now().plusDays(30);
+        when(tourService.findBookableDepartures(2L))
+                .thenReturn(List.of(dep(1L, date, 20, 14, 10, GuaranteeStatus.GATHERING)));
+
+        var b = tools.getDepartures(2L, 6).get(0);
+
+        assertThat(b.guaranteeStatus()).isEqualTo("đang gom khách");
+        assertThat(b.minParticipants()).isEqualTo(10);
+        assertThat(b.bookedSeats()).isEqualTo(6);
+        assertThat(b.missingToGuarantee()).isEqualTo(4);
+        assertThat(b.guaranteedIfYouBook()).isTrue();
+        assertThat(b.guaranteeDeadline()).isEqualTo(date.minusDays(5).toString());
+    }
+
+    @Test
+    void guests_filters_out_departures_with_too_few_seats() {
+        LocalDate date = LocalDate.now().plusDays(30);
+        when(tourService.findBookableDepartures(2L)).thenReturn(List.of(
+                dep(1L, date, 20, 4, null, null), dep(2L, date.plusDays(1), 20, 8, null, null)));
+
+        assertThat(tools.getDepartures(2L, 6)).extracting(TourTools.DepartureBrief::departureId).containsExactly(2L);
+        assertThat(tools.getDepartures(2L, null)).hasSize(2);
+    }
+
+    @Test
+    void departure_without_threshold_is_not_applicable_and_guaranteed_if_you_book_is_null_without_guests() {
+        when(tourService.findBookableDepartures(2L))
+                .thenReturn(List.of(dep(1L, LocalDate.now().plusDays(30), 20, 14, null, null)));
+
+        var b = tools.getDepartures(2L, null).get(0);
+
+        assertThat(b.guaranteeStatus()).isEqualTo("không áp dụng");
+        assertThat(b.minParticipants()).isNull();
+        assertThat(b.missingToGuarantee()).isZero();
+        assertThat(b.guaranteeDeadline()).isNull();
+        assertThat(b.guaranteedIfYouBook()).isNull();
+    }
+
+    @Test
+    void deposit_is_available_only_when_departure_is_far_enough() {
+        LocalDate far = LocalDate.now().plusDays(20);
+        LocalDate near = LocalDate.now().plusDays(5);
+        when(tourService.findBookableDepartures(2L)).thenReturn(List.of(
+                dep(1L, far, 20, 14, null, null), dep(2L, near, 20, 14, null, null)));
+
+        var list = tools.getDepartures(2L, null);
+
+        assertThat(list.get(0).depositAvailable()).isTrue();
+        assertThat(list.get(0).depositPercent()).isEqualTo(30);
+        assertThat(list.get(0).balanceDueDate()).isEqualTo(far.minusDays(3).toString());
+        assertThat(list.get(1).depositAvailable()).isFalse();
+        assertThat(list.get(1).balanceDueDate()).isNull();
+    }
+
+    @Test
+    void system_prompt_mentions_guests_and_deposit() {
+        assertThat(AiConfigAccess.systemPrompt()).contains("guests").contains("đặt cọc");
     }
 
     @Test
