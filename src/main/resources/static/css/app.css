@@ -2962,3 +2962,134 @@ table th {
 .guarantee[aria-busy="true"] {
     opacity: .55;
 }
+
+/* 17. Đặt cọc - lựa chọn phương án thanh toán, hộp nhắc phần còn lại, tiến độ đã trả */
+.plan-grid {
+    display: grid;
+    gap: .75rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+}
+
+.plan-option {
+    position: relative;
+    display: block;
+    margin: 0;
+    cursor: pointer;
+}
+
+.plan-option__input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.plan-option__body {
+    display: block;
+    height: 100%;
+    padding: .9rem 1rem;
+    border: 1.5px solid var(--sand-300);
+    border-radius: var(--radius-md);
+    background: var(--sand-50);
+}
+
+.plan-option__input:checked + .plan-option__body {
+    border-color: var(--jade-600);
+    background: var(--jade-100);
+    box-shadow: 0 0 0 3px rgba(var(--bs-primary-rgb), .18);
+}
+
+.plan-option__input:focus-visible + .plan-option__body {
+    outline: 2px solid var(--jade-700);
+    outline-offset: 2px;
+}
+
+.plan-option__title {
+    display: block;
+    color: var(--ink-900);
+    font-weight: 600;
+}
+
+.plan-option__row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: .1rem .75rem;
+    margin-top: .3rem;
+    color: var(--ink-700);
+    font-size: .85rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.plan-option__row strong {
+    color: var(--ink-900);
+}
+
+.plan-option__note {
+    display: block;
+    margin-top: .35rem;
+    color: var(--ink-500);
+    font-size: .78rem;
+    line-height: 1.45;
+}
+
+.plan-terms {
+    margin-top: .85rem;
+    padding: .75rem .9rem;
+    border: 1px solid var(--turmeric-300);
+    border-radius: var(--radius-md);
+    background: var(--turmeric-100);
+}
+
+.plan-terms[hidden] {
+    display: none !important;
+}
+
+.plan-terms .form-check-label {
+    color: var(--ink-900);
+    font-size: .88rem;
+}
+
+.balance-callout {
+    padding: .9rem 1rem;
+    border: 1px solid var(--turmeric-300);
+    border-left-width: 4px;
+    border-radius: var(--radius-md);
+    background: var(--turmeric-100);
+}
+
+.balance-callout__amount {
+    color: var(--clay-800);
+    font-size: 1.35rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.pay-progress__meta {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: .2rem .75rem;
+    margin-bottom: .35rem;
+    font-size: .85rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.balance-due-row--overdue {
+    font-weight: 700;
+}
+
+.anim-ready .plan-option__body {
+    transition: border-color var(--dur-fast) var(--ease-out),
+                background-color var(--dur-fast) var(--ease-out),
+                box-shadow var(--dur-fast) var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .anim-ready .plan-option__body {
+        transition: none;
+    }
+}

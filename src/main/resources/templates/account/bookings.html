@@ -32,6 +32,7 @@
                         <th th:text="#{account.bookings.date}">Ngày đặt</th>
                         <th class="text-end" th:text="#{account.bookings.total}">Tổng tiền</th>
                         <th th:text="#{account.bookings.status}">Trạng thái</th>
+                        <th th:text="#{account.bookings.payState}">Thanh toán</th>
                     </tr>
                     </thead>
                     <tbody>
@@ -51,6 +52,11 @@
                             <span class="badge"
                                   th:classappend="'bg-' + ${b.status.badgeClass}"
                                   th:text="#{${b.status.messageKey}}">Trạng thái</span>
+                        </td>
+                        <td th:with="ps=${paymentSummaries[b.id]}">
+                            <span class="badge" th:if="${ps != null}"
+                                  th:classappend="'bg-' + ${ps.state().badgeClass}"
+                                  th:text="#{${ps.state().messageKey}}">Tình trạng</span>
                         </td>
                     </tr>
                     </tbody>

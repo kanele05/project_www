@@ -19,12 +19,14 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import vn.edu.iuh.fit.tourbooking.dto.form.CheckoutForm;
 import vn.edu.iuh.fit.tourbooking.dto.form.PassengerForm;
 import vn.edu.iuh.fit.tourbooking.dto.form.PassengerGroupForm;
+import vn.edu.iuh.fit.tourbooking.dto.view.PaymentPlanView;
 import vn.edu.iuh.fit.tourbooking.entity.Booking;
 import vn.edu.iuh.fit.tourbooking.entity.User;
 import vn.edu.iuh.fit.tourbooking.exception.BusinessRuleException;
 import vn.edu.iuh.fit.tourbooking.security.CustomUserDetails;
 import vn.edu.iuh.fit.tourbooking.service.BookingService;
 import vn.edu.iuh.fit.tourbooking.service.CartService;
+import vn.edu.iuh.fit.tourbooking.service.PaymentService;
 import vn.edu.iuh.fit.tourbooking.service.UserService;
 import vn.edu.iuh.fit.tourbooking.session.Cart;
 import vn.edu.iuh.fit.tourbooking.session.CartItem;
@@ -42,6 +44,7 @@ public class CheckoutController {
     private final CartService cartService;
     private final BookingService bookingService;
     private final UserService userService;
+    private final PaymentService paymentService;
     private final MessageSource messageSource;
 
     @InitBinder("checkoutForm")
@@ -64,6 +67,7 @@ public class CheckoutController {
             form.setPassengerGroups(buildPassengerGroups(cart, form.getCustomerName(), form.getCustomerPhone()));
             model.addAttribute("checkoutForm", form);
         }
+        model.addAttribute("paymentPlan", paymentService.planForCart(cart));
         return "checkout/checkout";
     }
 
@@ -72,6 +76,7 @@ public class CheckoutController {
                              BindingResult binding,
                              @AuthenticationPrincipal CustomUserDetails principal,
                              HttpSession session,
+                             Model model,
                              RedirectAttributes ra) {
         Cart cart = cartService.getCart(session);
         if (cart.isEmpty()) {
@@ -79,10 +84,12 @@ public class CheckoutController {
         }
 
         validatePassengerStructure(form, cart, binding);
+        validatePaymentPlan(form, cart, binding);
         if (binding.hasErrors()) {
 
             form.setPassengerGroups(rebuildPassengerGroups(form.getPassengerGroups(), cart,
                     form.getCustomerName(), form.getCustomerPhone()));
+            model.addAttribute("paymentPlan", paymentService.planForCart(cart));
             return "checkout/checkout";
         }
 
@@ -143,6 +150,20 @@ public class CheckoutController {
             groups.add(group);
         }
         return groups;
+    }
+
+    // Chọn đặt cọc thì phải đủ điều kiện và đã tích đồng ý điều khoản mất cọc; lỗi hiện lại ngay trên trang thanh toán.
+    private void validatePaymentPlan(CheckoutForm form, Cart cart, BindingResult binding) {
+        if (!CheckoutForm.PLAN_DEPOSIT.equals(form.getPaymentPlan())) {
+            return;
+        }
+        PaymentPlanView plan = paymentService.planForCart(cart);
+        if (plan == null || !plan.depositAvailable()) {
+            binding.rejectValue("paymentPlan", "error.deposit.notEligible",
+                    new Object[]{plan == null ? 0 : plan.minDays()}, null);
+        } else if (!form.isAgreeDepositTerms()) {
+            binding.rejectValue("agreeDepositTerms", "error.deposit.termsRequired");
+        }
     }
 
     // Kiểm cấu trúc nhóm hành khách gửi lên còn khớp với giỏ hàng hiện tại không (giỏ có thể đã đổi giữa chừng).

@@ -117,6 +117,7 @@ CREATE TABLE bookings (
     status           VARCHAR(20)    NOT NULL,
     note             VARCHAR(500)       NULL,
     payment_method   VARCHAR(30)        NULL,
+    deposit_percent  INT                NULL,
     created_at       DATETIME(6)        NULL,
     updated_at       DATETIME(6)        NULL,
     CONSTRAINT pk_bookings PRIMARY KEY (id),
@@ -186,6 +187,9 @@ CREATE TABLE payments (
     amount     DECIMAL(15,2)  NOT NULL,
     method     VARCHAR(30)    NOT NULL,
     status     VARCHAR(20)    NOT NULL,
+    kind       VARCHAR(20)    NOT NULL DEFAULT 'FULL',
+    due_date   DATE               NULL,
+    last_reminded_on DATE         NULL,
     txn_ref    VARCHAR(50)        NULL,
     paid_at    DATETIME(6)        NULL,
     note       VARCHAR(255)       NULL,
@@ -197,6 +201,7 @@ CREATE TABLE payments (
 ) ENGINE=InnoDB;
 CREATE INDEX idx_payments_booking ON payments (booking_id);
 CREATE INDEX idx_payments_status  ON payments (status);
+CREATE INDEX idx_payments_kind_due ON payments (kind, status, due_date);
 
 CREATE INDEX idx_payments_txn_ref ON payments (txn_ref);
 

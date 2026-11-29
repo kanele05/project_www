@@ -149,5 +149,18 @@
        th:text="${on} ? #{${'guarantee.hint.' + st}(${g.minParticipants()})} : ''">Gợi ý</p>
 </div>
 
+<!--/* Tiến độ đã trả: "Đã trả X / Y" kèm thanh tiến độ; s là PaymentSummary. */-->
+<div th:fragment="paymentProgress(s)" class="pay-progress">
+    <div class="pay-progress__meta">
+        <span class="fw-semibold"
+              th:text="#{account.bookings.paidProgress(|${#numbers.formatInteger(s.paidTotal(), 1, 'POINT')} ${#messages.msg('common.currency')}|, |${#numbers.formatInteger(s.totalAmount(), 1, 'POINT')} ${#messages.msg('common.currency')}|)}">Đã trả 0 / 0</span>
+        <span class="text-muted" th:text="|${s.percentPaid()}%|">0%</span>
+    </div>
+    <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100"
+         th:aria-valuenow="${s.percentPaid()}" th:aria-label="#{account.bookings.payState}" style="height: .6rem">
+        <div class="progress-bar" th:style="|width: ${s.percentPaid()}%|"></div>
+    </div>
+</div>
+
 </body>
 </html>

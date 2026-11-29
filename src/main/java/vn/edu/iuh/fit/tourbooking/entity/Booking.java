@@ -89,6 +89,9 @@ public class Booking extends Auditable {
     @Column(name = "payment_method", length = 30)
     private String paymentMethod;
 
+    @Column(name = "deposit_percent")
+    private Integer depositPercent;
+
     @OneToMany(mappedBy = "booking", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<BookingDetail> details = new ArrayList<>();
 
@@ -124,6 +127,11 @@ public class Booking extends Auditable {
 
     public int getTotalGuests() {
         return details.stream().mapToInt(BookingDetail::getTotalGuests).sum();
+    }
+
+    // Đơn đặt cọc (có chụp lại mức % cọc lúc đặt) hay trả đủ một lần.
+    public boolean isDepositOrder() {
+        return depositPercent != null;
     }
 
     public boolean isCancellable() {

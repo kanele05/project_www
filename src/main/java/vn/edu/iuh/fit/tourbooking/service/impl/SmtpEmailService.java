@@ -8,6 +8,7 @@ import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
 import vn.edu.iuh.fit.tourbooking.config.AppProperties;
+import vn.edu.iuh.fit.tourbooking.dto.view.BalanceNotice;
 import vn.edu.iuh.fit.tourbooking.entity.Booking;
 import vn.edu.iuh.fit.tourbooking.entity.TourDeparture;
 import vn.edu.iuh.fit.tourbooking.service.EmailService;
@@ -28,6 +29,7 @@ public class SmtpEmailService implements EmailService {
     private final BookingEmailRenderer renderer;
     private final WelcomeEmailRenderer welcomeRenderer;
     private final GuaranteeEmailRenderer guaranteeRenderer;
+    private final BalanceEmailRenderer balanceRenderer;
 
     @Override
     public void sendBookingConfirmation(Booking booking) {
@@ -83,6 +85,18 @@ public class SmtpEmailService implements EmailService {
                                                 List<TourDeparture> alternatives) {
         sendHtml(booking.getCustomerEmail(), guaranteeRenderer.underfilledSubject(booking, departure),
                 guaranteeRenderer.underfilledHtml(booking, departure, alternatives));
+    }
+
+    @Override
+    public void sendBalanceReminder(Booking booking, BalanceNotice notice) {
+        sendHtml(booking.getCustomerEmail(), balanceRenderer.reminderSubject(booking),
+                balanceRenderer.reminderHtml(booking, notice));
+    }
+
+    @Override
+    public void sendBookingBalanceOverdue(Booking booking, BalanceNotice notice) {
+        sendHtml(booking.getCustomerEmail(), balanceRenderer.overdueSubject(booking),
+                balanceRenderer.overdueHtml(booking, notice));
     }
 
     // Gửi một thư HTML qua SMTP; lỗi gửi chỉ ghi log.

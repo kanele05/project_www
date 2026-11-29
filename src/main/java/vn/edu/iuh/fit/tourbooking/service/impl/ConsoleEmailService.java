@@ -5,6 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import vn.edu.iuh.fit.tourbooking.config.AppProperties;
+import vn.edu.iuh.fit.tourbooking.dto.view.BalanceNotice;
 import vn.edu.iuh.fit.tourbooking.entity.Booking;
 import vn.edu.iuh.fit.tourbooking.entity.TourDeparture;
 import vn.edu.iuh.fit.tourbooking.service.EmailService;
@@ -22,6 +23,7 @@ public class ConsoleEmailService implements EmailService {
     private final BookingEmailRenderer renderer;
     private final WelcomeEmailRenderer welcomeRenderer;
     private final GuaranteeEmailRenderer guaranteeRenderer;
+    private final BalanceEmailRenderer balanceRenderer;
 
     @Override
     public void sendBookingConfirmation(Booking booking) {
@@ -82,6 +84,20 @@ public class ConsoleEmailService implements EmailService {
         logMail(booking.getCustomerEmail(), guaranteeRenderer.underfilledSubject(booking, departure),
                 guaranteeRenderer.underfilledPlain(booking, departure, alternatives),
                 guaranteeRenderer.underfilledHtml(booking, departure, alternatives).length());
+    }
+
+    @Override
+    public void sendBalanceReminder(Booking booking, BalanceNotice notice) {
+        logMail(booking.getCustomerEmail(), balanceRenderer.reminderSubject(booking),
+                balanceRenderer.reminderPlain(booking, notice),
+                balanceRenderer.reminderHtml(booking, notice).length());
+    }
+
+    @Override
+    public void sendBookingBalanceOverdue(Booking booking, BalanceNotice notice) {
+        logMail(booking.getCustomerEmail(), balanceRenderer.overdueSubject(booking),
+                balanceRenderer.overduePlain(booking, notice),
+                balanceRenderer.overdueHtml(booking, notice).length());
     }
 
     // In một lá thư ra log theo khung chung của chế độ console.

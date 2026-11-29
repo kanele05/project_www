@@ -121,7 +121,9 @@ public class AccountController {
     public String bookings(@AuthenticationPrincipal CustomUserDetails principal,
                            @RequestParam(defaultValue = "0") int page,
                            Model model) {
-        model.addAttribute("bookingsPage", bookingService.findByUser(principal.getId(), page));
+        var bookingsPage = bookingService.findByUser(principal.getId(), page);
+        model.addAttribute("bookingsPage", bookingsPage);
+        model.addAttribute("paymentSummaries", paymentService.summariesOf(bookingsPage.getContent()));
         model.addAttribute("pageUrlPrefix", "/account/bookings?");
         return "account/bookings";
     }
@@ -145,6 +147,7 @@ public class AccountController {
 
         model.addAttribute("statusHistory", bookingStatusHistoryRepository.findByBookingCode(code));
         model.addAttribute("payments", paymentService.findByBookingId(booking.getId()));
+        model.addAttribute("paymentSummary", paymentService.summaryOf(booking));
 
         if (booking.isCancellable()) {
             model.addAttribute("selfCancelPolicy", bookingService.evaluateSelfCancel(booking));

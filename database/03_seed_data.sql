@@ -265,7 +265,7 @@ WHERE id = 16;
 INSERT INTO bookings (id, code, user_id, booking_date, customer_name, customer_email,
                       customer_phone, customer_address, total_amount, promotion_id,
                       discount_amount, status, note,
-                      payment_method, created_at, updated_at)
+                      payment_method, deposit_percent, created_at, updated_at)
 SELECT b.id,
        CONCAT('TB', DATE_FORMAT(NOW(6) - INTERVAL b.cach_gio HOUR, '%Y%m%d'), b.hau_to),
        u.id,
@@ -276,13 +276,14 @@ SELECT b.id,
        b.trang_thai,
        b.ghi_chu,
        'Chuyển khoản ngân hàng',
+       b.coc,
        NOW(6), NOW(6)
 FROM (
-    SELECT 1 AS id, 2 AS user_id, 12 * 24 AS cach_gio, 'CONFIRMED' AS trang_thai, 'HK4M2P' AS hau_to, CAST(NULL AS CHAR(500)) AS ghi_chu
-    UNION ALL SELECT 2, 3, 5, 'PENDING', 'QT7B9X', NULL
-    UNION ALL SELECT 3, 4, 40 * 24, 'COMPLETED', 'LM3D8R', NULL
-    UNION ALL SELECT 4, 2, 3, 'PENDING', 'VP6K2N', NULL
-    UNION ALL SELECT 5, 3, 20 * 24, 'CANCELLED', 'ZC5H7J', 'Khách báo bận, xin huỷ đơn.'
+    SELECT 1 AS id, 2 AS user_id, 12 * 24 AS cach_gio, 'CONFIRMED' AS trang_thai, 'HK4M2P' AS hau_to, CAST(NULL AS CHAR(500)) AS ghi_chu, 30 AS coc
+    UNION ALL SELECT 2, 3, 5, 'PENDING', 'QT7B9X', NULL, NULL
+    UNION ALL SELECT 3, 4, 40 * 24, 'COMPLETED', 'LM3D8R', NULL, 30
+    UNION ALL SELECT 4, 2, 3, 'PENDING', 'VP6K2N', NULL, NULL
+    UNION ALL SELECT 5, 3, 20 * 24, 'CANCELLED', 'ZC5H7J', 'Khách báo bận, xin huỷ đơn.', NULL
 ) AS b
 JOIN users u ON u.id = b.user_id;
 
@@ -377,28 +378,6 @@ FROM (
     UNION ALL SELECT 6, 'Trần Quốc Toản', 'ADULT', 'MALE', 37, '079209001242', NULL, 0, NULL
 ) AS p;
 
-INSERT INTO payments (booking_id, amount, method, status, txn_ref, paid_at, note,
-                      created_at, updated_at)
-SELECT b.id,
-       CASE WHEN x.ty_le IS NULL THEN b.total_amount
-            ELSE ROUND(b.total_amount * x.ty_le, 0) END,
-       x.hinh_thuc, x.trang_thai, x.ma_gd,
-       CASE WHEN x.trang_thai IN ('PAID', 'REFUNDED')
-            THEN (b.booking_date + INTERVAL (x.sau_gio) HOUR) END,
-       x.ghi_chu,
-       NOW(6), NOW(6)
-FROM (
-    SELECT 1 AS booking_id, 0.5 AS ty_le, 'BANK_TRANSFER' AS hinh_thuc, 'PAID' AS trang_thai, 'VCB2026080100117' AS ma_gd, 2 AS sau_gio, CAST('Đặt cọc 50% khi giữ chỗ' AS CHAR(255)) AS ghi_chu
-    UNION ALL SELECT 1, 0.5, 'BANK_TRANSFER', 'PENDING', NULL, 0, 'Còn lại, thu trước ngày khởi hành'
-    UNION ALL SELECT 2, NULL, 'MOMO', 'PENDING', NULL, 0, 'Khách chọn thanh toán qua ví MoMo'
-    UNION ALL SELECT 3, 0.5, 'BANK_TRANSFER', 'PAID', 'VCB2026070500342', 3, 'Đặt cọc 50%'
-    UNION ALL SELECT 3, 0.5, 'CASH', 'PAID', 'PT-2026-0451', 72, 'Trả nốt tại văn phòng'
-    UNION ALL SELECT 4, NULL, 'BANK_TRANSFER', 'PENDING', NULL, 0, 'Chờ chuyển khoản trước ngày khởi hành'
-    UNION ALL SELECT 5, NULL, 'BANK_TRANSFER', 'PAID', 'VCB2026071200987', 1, 'Đã thu đủ trước khi khách xin huỷ'
-    UNION ALL SELECT 5, NULL, 'BANK_TRANSFER', 'REFUNDED', 'VCB2026071200988', 5, 'Đã hoàn tiền sau khi khách xin huỷ'
-) AS x
-JOIN bookings b ON b.id = x.booking_id;
-
 INSERT INTO booking_status_history (booking_id, from_status, to_status,
                                     changed_by_id, reason, changed_at)
 SELECT b.id, h.tu, h.den, h.nguoi, h.ly_do, (b.booking_date + INTERVAL (h.sau_gio) HOUR)
@@ -460,6 +439,35 @@ JOIN coupon_usages cu ON cu.booking_id = b.id
 SET b.promotion_id    = cu.promotion_id,
     b.discount_amount = cu.discount_amount,
     b.total_amount    = b.total_amount - cu.discount_amount;
+
+-- Thanh toán mẫu (đặt sau khi áp mã giảm giá để số tiền khớp tổng đơn): đơn 1 và 3 là đơn ĐẶT CỌC 30% (khoản cọc + khoản phần còn lại có hạn = ngày đi - 3).
+INSERT INTO payments (booking_id, amount, method, status, kind, due_date, txn_ref, paid_at, note,
+                      created_at, updated_at)
+SELECT b.id,
+       CASE WHEN x.loai = 'DEPOSIT' THEN ROUND(b.total_amount * 0.3, -3)
+            WHEN x.loai = 'BALANCE' THEN b.total_amount - ROUND(b.total_amount * 0.3, -3)
+            ELSE b.total_amount END,
+       x.hinh_thuc, x.trang_thai, x.loai,
+       CASE WHEN x.loai = 'BALANCE'
+            THEN (SELECT MIN(d.departure_date) - INTERVAL 3 DAY
+                  FROM booking_details bd JOIN tour_departures d ON d.id = bd.departure_id
+                  WHERE bd.booking_id = b.id) END,
+       x.ma_gd,
+       CASE WHEN x.trang_thai IN ('PAID', 'REFUNDED')
+            THEN (b.booking_date + INTERVAL (x.sau_gio) HOUR) END,
+       x.ghi_chu,
+       NOW(6), NOW(6)
+FROM (
+    SELECT 1 AS booking_id, 'DEPOSIT' AS loai, 'BANK_TRANSFER' AS hinh_thuc, 'PAID' AS trang_thai, 'VCB2026080100117' AS ma_gd, 2 AS sau_gio, CAST('Đặt cọc 30% khi giữ chỗ' AS CHAR(255)) AS ghi_chu
+    UNION ALL SELECT 1, 'BALANCE', 'BANK_TRANSFER', 'PENDING', NULL, 0, 'Phần còn lại, thu trước ngày khởi hành'
+    UNION ALL SELECT 2, 'FULL', 'MOMO', 'PENDING', NULL, 0, 'Khách chọn thanh toán qua ví MoMo'
+    UNION ALL SELECT 3, 'DEPOSIT', 'BANK_TRANSFER', 'PAID', 'VCB2026070500342', 3, 'Đặt cọc 30%'
+    UNION ALL SELECT 3, 'BALANCE', 'CASH', 'PAID', 'PT-2026-0451', 72, 'Trả nốt phần còn lại tại văn phòng'
+    UNION ALL SELECT 4, 'FULL', 'BANK_TRANSFER', 'PENDING', NULL, 0, 'Chờ chuyển khoản trước ngày khởi hành'
+    UNION ALL SELECT 5, 'FULL', 'BANK_TRANSFER', 'PAID', 'VCB2026071200987', 1, 'Đã thu đủ trước khi khách xin huỷ'
+    UNION ALL SELECT 5, 'REFUND', 'BANK_TRANSFER', 'REFUNDED', 'VCB2026071200988', 5, 'Đã hoàn tiền sau khi khách xin huỷ'
+) AS x
+JOIN bookings b ON b.id = x.booking_id;
 
 UPDATE promotions p
 JOIN (SELECT promotion_id, COUNT(*) AS so_luot

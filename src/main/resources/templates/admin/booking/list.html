@@ -13,7 +13,18 @@
 
         <main class="admin-main">
 
-            <h1 class="h4 mb-3" th:text="#{admin.booking.title}">Quản lý đơn hàng</h1>
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <h1 class="h4 mb-0" th:text="#{admin.booking.title}">Quản lý đơn hàng</h1>
+                <form method="post" th:action="@{/admin/payments/run-check}"
+                      th:data-confirm="#{admin.balance.runCheck.confirm}"
+                      th:title="#{admin.balance.runCheck.hint}">
+                    <input type="hidden" name="returnTo" value="bookings">
+                    <button class="btn btn-sm btn-outline-primary" type="submit">
+                        <i class="bi bi-clock-history"></i>
+                        <span th:text="#{admin.balance.runCheck}">Chạy kiểm tra hạn thanh toán ngay</span>
+                    </button>
+                </form>
+            </div>
 
             <div th:replace="~{fragments/components :: alerts}"></div>
 
@@ -28,6 +39,14 @@
                         <option th:each="s : ${statuses}" th:value="${s}" th:text="#{${s.messageKey}}"
                                 th:selected="${s == status}">Trạng thái</option>
                     </select>
+                </div>
+                <div class="col-md-auto d-flex align-items-center">
+                    <div class="form-check mb-0">
+                        <input class="form-check-input" type="checkbox" id="depositOpen" name="depositOpen" value="true"
+                               th:checked="${depositOpen}">
+                        <label class="form-check-label small" for="depositOpen"
+                               th:text="#{admin.booking.filter.depositOpen}">Đã cọc, chưa trả đủ</label>
+                    </div>
                 </div>
                 <div class="col-md-2">
                     <button class="btn btn-sm btn-outline-primary w-100" type="submit">
@@ -46,11 +65,12 @@
                             <th th:text="#{account.bookings.date}">Ngày đặt</th>
                             <th class="text-end" th:text="#{account.bookings.total}">Tổng tiền</th>
                             <th th:text="#{account.bookings.status}">Trạng thái</th>
+                            <th th:text="#{account.bookings.payState}">Thanh toán</th>
                         </tr>
                         </thead>
                         <tbody>
                         <tr th:if="${bookingsPage.empty}">
-                            <td colspan="5" class="text-center text-muted py-4"
+                            <td colspan="6" class="text-center text-muted py-4"
                                 th:text="#{admin.empty}">Chưa có dữ liệu.</td>
                         </tr>
 
@@ -71,6 +91,14 @@
                             <td>
                                 <span class="badge" th:classappend="'bg-' + ${b.status.badgeClass}"
                                       th:text="#{${b.status.messageKey}}">Trạng thái</span>
+                            </td>
+                            <td th:with="ps=${paymentSummaries[b.id]}">
+                                <span class="badge" th:if="${ps != null}"
+                                      th:classappend="'bg-' + ${ps.state().badgeClass}"
+                                      th:text="#{${ps.state().messageKey}}">Tình trạng</span>
+                                <div class="small text-muted"
+                                     th:if="${ps != null and ps.balanceDueDate() != null and b.status.name() != 'CANCELLED'}"
+                                     th:text="#{account.bookings.payments.due(${#temporals.format(ps.balanceDueDate(), 'dd/MM/yyyy')})}">Hạn</div>
                             </td>
                         </tr>
                         </tbody>

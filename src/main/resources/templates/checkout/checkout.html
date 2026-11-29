@@ -80,6 +80,75 @@
                         </div>
                     </div>
                 </div>
+
+                <!--/* Phương án thanh toán: không có JS thì ô đồng ý vẫn hiện, server kiểm lại; có JS thì ẩn khi chọn Trả đủ. */-->
+                <div class="panel mt-4" th:if="${paymentPlan != null}"
+                     data-plan-box
+                     th:attr="data-deposit-percent=${paymentPlan.depositPercent()},data-deposit-available=${paymentPlan.depositAvailable()}">
+                    <div class="panel__pad">
+                        <h2 class="h6 mb-3" th:text="#{checkout.plan.title}">Phương án thanh toán</h2>
+
+                        <div class="plan-grid">
+                            <label class="plan-option">
+                                <input class="plan-option__input" type="radio" name="paymentPlan" value="FULL"
+                                       th:checked="${checkoutForm.paymentPlan != 'DEPOSIT' or !paymentPlan.depositAvailable()}">
+                                <span class="plan-option__body">
+                                    <span class="plan-option__title" th:text="#{checkout.plan.full}">Trả đủ</span>
+                                    <span class="plan-option__row">
+                                        <span th:text="#{checkout.plan.total}">Tổng cộng</span>
+                                        <strong data-plan-total
+                                                th:text="|${#numbers.formatInteger(paymentPlan.total(), 1, 'POINT')} ${#messages.msg('common.currency')}|">0 ₫</strong>
+                                    </span>
+                                    <span class="plan-option__note" th:text="#{checkout.plan.full.desc}">Thanh toán một lần.</span>
+                                </span>
+                            </label>
+
+                            <label class="plan-option" th:if="${paymentPlan.depositAvailable()}">
+                                <input class="plan-option__input" type="radio" name="paymentPlan" value="DEPOSIT"
+                                       th:checked="${checkoutForm.paymentPlan == 'DEPOSIT'}">
+                                <span class="plan-option__body">
+                                    <span class="plan-option__title"
+                                          th:text="#{checkout.plan.deposit(${paymentPlan.depositPercent()})}">Đặt cọc 30%</span>
+                                    <span class="plan-option__row">
+                                        <span th:text="#{checkout.plan.deposit.now}">Cọc ngay</span>
+                                        <strong data-plan-deposit
+                                                th:text="|${#numbers.formatInteger(paymentPlan.depositAmount(), 1, 'POINT')} ${#messages.msg('common.currency')}|">0 ₫</strong>
+                                    </span>
+                                    <span class="plan-option__row">
+                                        <span th:text="#{checkout.plan.deposit.balance}">Phần còn lại</span>
+                                        <strong data-plan-balance
+                                                th:text="|${#numbers.formatInteger(paymentPlan.balanceAmount(), 1, 'POINT')} ${#messages.msg('common.currency')}|">0 ₫</strong>
+                                    </span>
+                                    <span class="plan-option__note"
+                                          th:text="#{checkout.plan.deposit.due(${#temporals.format(paymentPlan.balanceDueDate(), 'dd/MM/yyyy')})}">Hạn trả: 01/01/2026</span>
+                                </span>
+                            </label>
+                        </div>
+
+                        <p class="small text-muted mt-2 mb-0" th:if="${!paymentPlan.depositAvailable() and paymentPlan.unavailableReason() != null}">
+                            <i class="bi bi-info-circle"></i>
+                            <span th:text="${paymentPlan.unavailableReason()}">Lý do không đặt cọc được.</span>
+                        </p>
+                        <p class="small text-muted mt-2 mb-0" th:if="${paymentPlan.depositAvailable()}"
+                           th:text="#{checkout.plan.estimate}">Số tiền ước tính.</p>
+
+                        <div class="small text-danger mt-2" th:if="${#fields.hasErrors('paymentPlan')}"
+                             th:errors="*{paymentPlan}">Lỗi</div>
+
+                        <div class="plan-terms" data-deposit-only th:if="${paymentPlan.depositAvailable()}">
+                            <div class="form-check mb-1">
+                                <input class="form-check-input" type="checkbox" id="agreeDepositTerms"
+                                       th:field="*{agreeDepositTerms}"
+                                       th:classappend="${#fields.hasErrors('agreeDepositTerms')} ? 'is-invalid'">
+                                <label class="form-check-label" for="agreeDepositTerms"
+                                       th:text="#{checkout.plan.terms}">Tôi đồng ý điều khoản mất cọc.</label>
+                            </div>
+                            <div class="small text-danger" th:if="${#fields.hasErrors('agreeDepositTerms')}"
+                                 th:errors="*{agreeDepositTerms}">Lỗi</div>
+                            <p class="small text-muted mb-0" th:text="#{checkout.plan.terms.refund}">Vẫn được tự huỷ theo chính sách.</p>
+                        </div>
+                    </div>
+                </div>
             </div>
 
             <div class="col-lg-5">

@@ -41,6 +41,9 @@
                 </tr>
             </table>
 
+            <p th:if="${balance != null}" style="margin:0 0 16px; padding:12px; background-color:#fff3cd; border-radius:6px; color:#664d03;"
+               th:text="#{email.guaranteed.balance(${#numbers.formatInteger(balance.balanceAmount, 1, 'POINT')}, ${#temporals.format(balance.dueDate, 'dd/MM/yyyy')})}">Nhớ trả phần còn lại trước hạn.</p>
+
             <p style="margin:0 0 16px;" th:text="#{email.guaranteed.outro}">Chúng tôi sẽ liên hệ.</p>
             <p style="margin:0; color:#6c757d;" th:text="#{email.booking.signature}">Đội ngũ IUH Tour Booking</p>
         </td>

@@ -5,7 +5,9 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import vn.edu.iuh.fit.tourbooking.config.AppProperties;
 import vn.edu.iuh.fit.tourbooking.service.DepartureGuaranteeService;
+import vn.edu.iuh.fit.tourbooking.service.PaymentService;
 import vn.edu.iuh.fit.tourbooking.service.StatisticsService;
 
 @Controller
@@ -20,6 +22,8 @@ public class AdminDashboardController {
 
     private final StatisticsService statisticsService;
     private final DepartureGuaranteeService guaranteeService;
+    private final PaymentService paymentService;
+    private final AppProperties appProperties;
 
     @GetMapping
     public String dashboard(Model model) {
@@ -28,6 +32,8 @@ public class AdminDashboardController {
         model.addAttribute("topTours", statisticsService.topSellingTours(TOP_TOUR_LIMIT));
         model.addAttribute("recentBookings", statisticsService.recentBookings());
         model.addAttribute("atRiskDepartures", guaranteeService.findAtRisk(AT_RISK_WITHIN_DAYS));
+        model.addAttribute("balanceDueSoon",
+                paymentService.findBalanceDueSoon(appProperties.booking().balanceReminderDaysBefore()));
         return "admin/dashboard";
     }
 }

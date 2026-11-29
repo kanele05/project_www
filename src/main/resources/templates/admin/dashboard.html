@@ -55,6 +55,50 @@
                 </div>
             </div>
 
+            <!--/* Phần còn lại sắp tới hạn (cùng dạng khối cảnh báo gom khách): quá hạn chờ xử lý tô đậm. */-->
+            <div class="card border-warning mb-4" id="balanceDueSoon">
+                <div class="card-body">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                        <h2 class="h6 mb-0">
+                            <i class="bi bi-cash-coin text-warning"></i>
+                            <span th:text="#{admin.dashboard.balanceDue}">Phần còn lại sắp tới hạn trả</span>
+                        </h2>
+                        <form method="post" th:action="@{/admin/payments/run-check}"
+                              th:data-confirm="#{admin.balance.runCheck.confirm}"
+                              th:title="#{admin.balance.runCheck.hint}">
+                            <button class="btn btn-sm btn-outline-primary" type="submit">
+                                <i class="bi bi-clock-history"></i>
+                                <span th:text="#{admin.balance.runCheck}">Chạy kiểm tra hạn thanh toán ngay</span>
+                            </button>
+                        </form>
+                    </div>
+                    <p th:if="${#lists.isEmpty(balanceDueSoon)}" class="text-muted small mb-0"
+                       th:text="#{admin.dashboard.balanceDue.empty}">Không có.</p>
+                    <ul th:if="${not #lists.isEmpty(balanceDueSoon)}" class="list-unstyled mb-0">
+                        <li th:each="r : ${balanceDueSoon}" class="small py-1 border-top"
+                            th:classappend="${r.daysLeft() < 0} ? 'balance-due-row--overdue'">
+                            <a class="fw-semibold text-decoration-none"
+                               th:href="@{/admin/bookings/{code}(code=${r.bookingCode()})}"
+                               th:text="${r.bookingCode()}">TB...</a>
+                            <span th:text="${r.customerName()}">Khách</span>
+                            <span class="fw-semibold"
+                                  th:text="|${#numbers.formatInteger(r.amount(), 1, 'POINT')} ${#messages.msg('common.currency')}|">0 ₫</span>
+                            <span class="text-muted"
+                                  th:text="${#temporals.format(r.dueDate(), 'dd/MM/yyyy')}">01/01/2026</span>
+                            <span class="badge bg-warning text-dark"
+                                  th:if="${r.daysLeft() > 0}"
+                                  th:text="#{admin.dashboard.balanceDue.daysLeft(${r.daysLeft()})}">còn 2 ngày</span>
+                            <span class="badge bg-warning text-dark"
+                                  th:if="${r.daysLeft() == 0}"
+                                  th:text="#{admin.dashboard.balanceDue.today}">hôm nay</span>
+                            <span class="badge bg-danger"
+                                  th:if="${r.daysLeft() < 0}"
+                                  th:text="#{admin.dashboard.balanceDue.overdue(${-r.daysLeft()})}">quá hạn</span>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
             <div class="row g-3 mb-4">
                 <div class="col-6 col-lg-3">
                     <div class="card h-100">

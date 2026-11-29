@@ -24,8 +24,13 @@
 
             <div class="d-flex justify-content-between align-items-center mb-3">
                 <h1 class="h5 mb-0" th:text="#{admin.booking.detailTitle(${booking.code})}">Đơn</h1>
-                <span class="badge fs-6" th:classappend="'bg-' + ${booking.status.badgeClass}"
-                      th:text="#{${booking.status.messageKey}}">Trạng thái</span>
+                <div class="d-flex flex-wrap gap-2 justify-content-end">
+                    <span class="badge fs-6" th:if="${paymentSummary != null}"
+                          th:classappend="'bg-' + ${paymentSummary.state().badgeClass}"
+                          th:text="#{${paymentSummary.state().messageKey}}">Tình trạng thanh toán</span>
+                    <span class="badge fs-6" th:classappend="'bg-' + ${booking.status.badgeClass}"
+                          th:text="#{${booking.status.messageKey}}">Trạng thái</span>
+                </div>
             </div>
 
             <div th:replace="~{fragments/components :: alerts}"></div>
@@ -258,12 +263,34 @@
                     <div class="card">
                         <div class="card-body">
                             <h2 class="h6 mb-3" th:text="#{account.bookings.payments}">Thanh toán</h2>
+
+                            <!--/* Tóm tắt thu tiền: đã thu / tổng, còn lại, hạn trả phần còn lại. */-->
+                            <div class="mb-3" th:if="${paymentSummary != null}">
+                                <div th:replace="~{fragments/components :: paymentProgress(${paymentSummary})}"></div>
+                                <dl class="row small mt-2 mb-0">
+                                    <dt class="col-6" th:text="#{admin.payment.summary.paid}">Đã thu</dt>
+                                    <dd class="col-6 text-end mb-1"
+                                        th:text="|${#numbers.formatInteger(paymentSummary.paidTotal(), 1, 'POINT')} ${#messages.msg('common.currency')}|">0 ₫</dd>
+                                    <dt class="col-6" th:text="#{admin.payment.summary.remaining}">Còn lại</dt>
+                                    <dd class="col-6 text-end mb-1"
+                                        th:text="|${#numbers.formatInteger(paymentSummary.balanceDue(), 1, 'POINT')} ${#messages.msg('common.currency')}|">0 ₫</dd>
+                                    <th:block th:if="${paymentSummary.balanceDueDate() != null}">
+                                        <dt class="col-6" th:text="#{admin.payment.summary.due}">Hạn trả</dt>
+                                        <dd class="col-6 text-end mb-0"
+                                            th:text="${#temporals.format(paymentSummary.balanceDueDate(), 'dd/MM/yyyy')}">01/01/2026</dd>
+                                    </th:block>
+                                </dl>
+                            </div>
+
                             <p th:if="${#lists.isEmpty(payments)}" class="text-muted small mb-0"
                                th:text="#{account.bookings.payments.empty}">Chưa có thông tin thanh toán.</p>
-                            <div th:unless="${#lists.isEmpty(payments)}" class="d-flex flex-column gap-2">
+                            <div th:unless="${#lists.isEmpty(payments)}" class="d-flex flex-column gap-2"
+                                 th:with="depositCollected=${!#lists.isEmpty(payments.?[kind.name() == 'DEPOSIT' and status.name() == 'PAID'])}">
                                 <div class="border rounded p-2" th:each="pay : ${payments}">
                                     <div class="d-flex justify-content-between align-items-center">
                                         <div>
+                                            <div class="small text-muted fw-semibold text-uppercase"
+                                                 th:text="#{${pay.kind.messageKey}}">Loại khoản</div>
                                             <div class="small fw-semibold"
                                                  th:text="|${#numbers.formatInteger(pay.amount, 1, 'POINT')} ${#messages.msg('common.currency')}|">0 đ</div>
                                             <div class="small text-muted">
@@ -273,13 +300,20 @@
                                                     &middot; <span th:text="${#temporals.format(pay.paidAt, 'dd/MM/yyyy HH:mm')}">01/01/2026</span>
                                                 </span>
                                             </div>
+                                            <div class="small text-muted" th:if="${pay.dueDate != null}"
+                                                 th:text="#{account.bookings.payments.due(${#temporals.format(pay.dueDate, 'dd/MM/yyyy')})}">Hạn: 01/01/2026</div>
                                         </div>
                                         <span class="badge" th:classappend="'bg-' + ${pay.status.badgeClass}"
                                               th:text="#{${pay.status.messageKey}}">Trạng thái</span>
                                     </div>
 
+                                    <!--/* Khoản BALANCE chỉ thu được sau khi khoản DEPOSIT đã PAID: chưa thì thay nút bằng gợi ý. */-->
+                                    <p class="small text-muted mt-2 mb-0"
+                                       th:if="${pay.status.name() == 'PENDING' and pay.kind.name() == 'BALANCE' and !depositCollected}"
+                                       th:text="#{admin.payment.balanceBlocked}">Thu cọc trước.</p>
+
                                     <form class="d-flex gap-2 align-items-end mt-2" method="post"
-                                          th:if="${pay.status.name() == 'PENDING'}"
+                                          th:if="${pay.status.name() == 'PENDING' and !(pay.kind.name() == 'BALANCE' and !depositCollected)}"
                                           th:action="@{/admin/bookings/{code}/payments/{id}/mark-paid(code=${booking.code}, id=${pay.id})}">
                                         <div class="flex-grow-1">
                                             <label class="form-label small mb-0" th:text="#{admin.payment.txnRef}">Mã giao dịch</label>

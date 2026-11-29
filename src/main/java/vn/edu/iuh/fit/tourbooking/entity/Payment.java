@@ -16,6 +16,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Objects;
 
@@ -25,7 +26,8 @@ import java.util.Objects;
         name = "payments",
         indexes = {
                 @Index(name = "idx_payments_booking", columnList = "booking_id"),
-                @Index(name = "idx_payments_status", columnList = "status")
+                @Index(name = "idx_payments_status", columnList = "status"),
+                @Index(name = "idx_payments_kind_due", columnList = "kind, status, due_date")
         }
 )
 @Getter
@@ -51,6 +53,15 @@ public class Payment extends Auditable {
     @Column(name = "status", nullable = false, length = 20)
     private PaymentStatus status = PaymentStatus.PENDING;
 
+    @Column(name = "kind", nullable = false, length = 20)
+    private PaymentKind kind = PaymentKind.FULL;
+
+    @Column(name = "due_date")
+    private LocalDate dueDate;
+
+    @Column(name = "last_reminded_on")
+    private LocalDate lastRemindedOn;
+
     @Column(name = "txn_ref", length = 50)
     private String txnRef;
 
@@ -64,6 +75,11 @@ public class Payment extends Auditable {
         this.booking = booking;
         this.amount = amount;
         this.method = method;
+    }
+
+    public Payment(Booking booking, BigDecimal amount, PaymentMethod method, PaymentKind kind) {
+        this(booking, amount, method);
+        this.kind = kind;
     }
 
     // Đánh dấu khoản này đã thu tiền, ghi mã giao dịch và thời điểm thanh toán.

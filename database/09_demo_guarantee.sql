@@ -1,5 +1,5 @@
 -- Dữ liệu demo "Tour chắc chắn khởi hành" (mục 16 SPEC_CHUNG.md).
--- Chạy lại nhiều lần vẫn đưa CSDL về đúng trạng thái demo: xoá đơn TBDEMO cũ rồi tạo lại.
+-- Chạy lại nhiều lần vẫn đưa CSDL về đúng trạng thái demo: xoá đơn TBDEMOUF cũ rồi tạo lại.
 -- Chạy NGAY trước buổi demo. Không dùng procedure/function/trigger/CHECK.
 --
 -- Lịch A (đủ ngưỡng trực tiếp): id 3 = Phú Quốc 3N2Đ, ngày đi 25/12/2026, còn đủ ngày (> 10).
@@ -19,16 +19,16 @@ WHERE d.id IN (@lich_gom, @lich_thieu);
 -- Bước 1: dọn đơn demo cũ (đúng thứ tự khoá ngoại).
 DELETE FROM booking_passengers
  WHERE detail_id IN (SELECT bd.id FROM booking_details bd JOIN bookings b ON b.id = bd.booking_id
-                     WHERE b.code LIKE 'TBDEMO%');
+                     WHERE b.code LIKE 'TBDEMOUF%');
 DELETE FROM booking_details
- WHERE booking_id IN (SELECT id FROM bookings WHERE code LIKE 'TBDEMO%');
+ WHERE booking_id IN (SELECT id FROM bookings WHERE code LIKE 'TBDEMOUF%');
 DELETE FROM payments
- WHERE booking_id IN (SELECT id FROM bookings WHERE code LIKE 'TBDEMO%');
+ WHERE booking_id IN (SELECT id FROM bookings WHERE code LIKE 'TBDEMOUF%');
 DELETE FROM booking_status_history
- WHERE booking_id IN (SELECT id FROM bookings WHERE code LIKE 'TBDEMO%');
+ WHERE booking_id IN (SELECT id FROM bookings WHERE code LIKE 'TBDEMOUF%');
 DELETE FROM coupon_usages
- WHERE booking_id IN (SELECT id FROM bookings WHERE code LIKE 'TBDEMO%');
-DELETE FROM bookings WHERE code LIKE 'TBDEMO%';
+ WHERE booking_id IN (SELECT id FROM bookings WHERE code LIKE 'TBDEMOUF%');
+DELETE FROM bookings WHERE code LIKE 'TBDEMOUF%';
 
 -- Bước 2: lịch B (demo huỷ do thiếu khách).
 -- Giữ độ dài chuyến cũ: lấy số ngày trước khi đổi ngày đi.

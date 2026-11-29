@@ -23,8 +23,10 @@ import vn.edu.iuh.fit.tourbooking.entity.GuaranteeStatus;
 import vn.edu.iuh.fit.tourbooking.entity.PassengerType;
 import vn.edu.iuh.fit.tourbooking.entity.TourDeparture;
 import vn.edu.iuh.fit.tourbooking.entity.User;
+import vn.edu.iuh.fit.tourbooking.event.BalanceOverdueCancelledEvent;
 import vn.edu.iuh.fit.tourbooking.event.BookingCancelledUnderfilledEvent;
 import vn.edu.iuh.fit.tourbooking.event.DepartureSeatsChangedEvent;
+import vn.edu.iuh.fit.tourbooking.dto.view.PaymentPlanView;
 import vn.edu.iuh.fit.tourbooking.exception.BusinessRuleException;
 import vn.edu.iuh.fit.tourbooking.exception.ResourceNotFoundException;
 import vn.edu.iuh.fit.tourbooking.repository.BookingPassengerRepository;
@@ -71,6 +73,8 @@ public class BookingService {
     private static final int MAX_PASSENGER_NAME_LENGTH = 100;
 
     public static final String UNDERFILLED_REASON = "Không đủ số khách tối thiểu";
+
+    public static final String BALANCE_OVERDUE_REASON = "Quá hạn thanh toán phần còn lại";
 
     // Khoá bi quan một đơn theo mã rồi refresh - bắt buộc để không đọc nhầm state cũ trong session (gotcha #60).
     private Booking lockBookingByCode(String code) {
@@ -151,6 +155,7 @@ public class BookingService {
         }
 
         booking.recalculateTotal();
+        applyPaymentPlan(booking, form);
         Booking saved = bookingRepository.save(booking);
 
         if (coupon != null) {
@@ -168,6 +173,24 @@ public class BookingService {
         log.info("Đã tạo đơn {} cho {} - {} dòng, tổng {} đ",
                 saved.getCode(), user.getEmail(), saved.getDetails().size(), saved.getTotalAmount());
         return saved;
+    }
+
+    // Phương án đặt cọc: chỉ khi đủ điều kiện (đủ số ngày tới ngày đi, tiền cọc hợp lệ) và khách đã tích đồng ý điều khoản mất cọc; chụp lại mức % lên đơn.
+    private void applyPaymentPlan(Booking booking, CheckoutForm form) {
+        if (!CheckoutForm.PLAN_DEPOSIT.equals(form.getPaymentPlan())) {
+            return;
+        }
+        LocalDate earliest = booking.getDetails().stream()
+                .map(d -> d.getDeparture().getDepartureDate())
+                .min(Comparator.naturalOrder()).orElseThrow();
+        PaymentPlanView plan = paymentService.planFor(booking.getTotalAmount(), earliest);
+        if (!plan.depositAvailable()) {
+            throw new BusinessRuleException("error.deposit.notEligible", plan.minDays());
+        }
+        if (!form.isAgreeDepositTerms()) {
+            throw new BusinessRuleException("error.deposit.termsRequired");
+        }
+        booking.setDepositPercent(plan.depositPercent());
     }
 
     // Tìm nhóm hành khách đã nhập trên form ứng với một lịch khởi hành trong giỏ.
@@ -251,7 +274,13 @@ public class BookingService {
 
     @Transactional(readOnly = true)
     public Page<Booking> adminSearch(String keyword, BookingStatus status, int page) {
-        return bookingRepository.adminSearch(keyword, status,
+        return adminSearch(keyword, status, false, page);
+    }
+
+    // Tìm đơn cho admin; depositOpen=true chỉ lấy đơn "đã cọc, chưa trả đủ" (cọc đã thu, còn phần còn lại chờ thu).
+    @Transactional(readOnly = true)
+    public Page<Booking> adminSearch(String keyword, BookingStatus status, boolean depositOpen, int page) {
+        return bookingRepository.adminSearch(keyword, status, depositOpen,
 
                 PageRequest.of(Math.max(page, 0), ADMIN_PAGE_SIZE,
                         Sort.by(Sort.Direction.DESC, "bookingDate")));
@@ -320,6 +349,24 @@ public class BookingService {
         return true;
     }
 
+    // Huỷ một đơn quá hạn trả phần còn lại: trả chỗ + lượt mã, khoản chờ thu -> FAILED, KHÔNG hoàn (giữ cọc làm phí huỷ); đơn đã kết thúc hoặc hết quá hạn thì bỏ qua. Mỗi đơn một giao dịch riêng.
+    @Transactional
+    public boolean cancelForBalanceOverdue(String code) {
+        Booking booking = lockBookingByCode(code);
+        if (booking.getStatus().isFinal() || !paymentService.hasOverdueBalance(booking.getId())) {
+            return false;
+        }
+        BookingStatus oldStatus = booking.getStatus();
+        releaseHold(booking);
+        paymentService.cancelPendingForBooking(booking, "payment.note.balanceOverdue");
+        booking.setStatus(BookingStatus.CANCELLED);
+        bookingStatusHistoryRepository.save(new BookingStatusHistory(booking, oldStatus,
+                BookingStatus.CANCELLED, null, BALANCE_OVERDUE_REASON));
+        eventPublisher.publishEvent(new BalanceOverdueCancelledEvent(code));
+        log.info("Đơn {} tự huỷ do quá hạn trả phần còn lại, giữ khoản cọc", code);
+        return true;
+    }
+
     @Transactional(readOnly = true)
     // Danh sách trạng thái hợp lệ có thể chuyển tới từ trạng thái hiện tại, để vẽ nút trên giao diện.
     public List<BookingStatus> validNextStatuses(Booking booking) {
@@ -336,9 +383,9 @@ public class BookingService {
         return result;
     }
 
-    // Đủ điều kiện chuyển sang COMPLETED không: đã tới ngày khởi hành và đã có khoản PAID.
+    // Đủ điều kiện chuyển sang COMPLETED không: đã tới ngày khởi hành và đã thu đủ (không còn khoản chờ thu).
     private boolean isCompletable(Booking booking) {
-        return !departureNotYetReached(booking) && paymentService.hasPaidPayment(booking.getId());
+        return !departureNotYetReached(booking) && paymentService.isFullyPaid(booking);
     }
 
     // Như isCompletable nhưng ném lỗi kèm lý do cụ thể nếu chưa đủ điều kiện.
@@ -346,8 +393,8 @@ public class BookingService {
         if (departureNotYetReached(booking)) {
             throw new BusinessRuleException("error.booking.complete.notYetDeparted");
         }
-        if (!paymentService.hasPaidPayment(booking.getId())) {
-            throw new BusinessRuleException("error.booking.complete.notPaid");
+        if (!paymentService.isFullyPaid(booking)) {
+            throw new BusinessRuleException("error.booking.complete.notFullyPaid");
         }
     }
 
@@ -367,7 +414,7 @@ public class BookingService {
     }
 
     public record SelfCancelPolicy(boolean timingOk, int refundPercent,
-                                   BigDecimal refundAmount, long daysUntilDeparture) {
+                                   BigDecimal refundAmount, long daysUntilDeparture, boolean gathering) {
     }
 
     @Transactional(readOnly = true)
@@ -382,7 +429,9 @@ public class BookingService {
                 .orElse(0L);
 
         boolean timingOk = daysUntil >= cfg.selfCancelMinDays();
-        int refundPercent = daysUntil >= cfg.fullRefundMinDays() ? 100 : cfg.partialRefundPercent();
+        boolean gathering = booking.getDetails().stream()
+                .anyMatch(d -> d.getDeparture().getGuaranteeStatus() == GuaranteeStatus.GATHERING);
+        int refundPercent = gathering || daysUntil >= cfg.fullRefundMinDays() ? 100 : cfg.partialRefundPercent();
         BigDecimal refundAmount = BigDecimal.ZERO;
         if (timingOk) {
             BigDecimal paidTotal = paymentService.paidTotal(booking.getId());
@@ -390,7 +439,7 @@ public class BookingService {
                     .multiply(BigDecimal.valueOf(refundPercent))
                     .divide(BigDecimal.valueOf(100), 0, java.math.RoundingMode.HALF_UP);
         }
-        return new SelfCancelPolicy(timingOk, refundPercent, refundAmount, daysUntil);
+        return new SelfCancelPolicy(timingOk, refundPercent, refundAmount, daysUntil, gathering);
     }
 
     // Khách tự huỷ đơn của chính mình: kiểm quyền sở hữu, kiểm còn huỷ được và còn kịp thời hạn, trả chỗ và hoàn tiền theo chính sách.
@@ -417,7 +466,8 @@ public class BookingService {
         releaseHold(booking);
         paymentService.cancelPendingForBooking(booking);
         paymentService.refundIfPaid(booking, policy.refundPercent(),
-                messages.get("payment.note.refund.selfCancel", policy.refundPercent()));
+                policy.gathering() ? messages.get("payment.note.refund.selfCancelGathering")
+                        : messages.get("payment.note.refund.selfCancel", policy.refundPercent()));
 
         booking.setStatus(BookingStatus.CANCELLED);
         bookingStatusHistoryRepository.save(new BookingStatusHistory(booking, oldStatus,
@@ -459,7 +509,7 @@ public class BookingService {
         }
     }
 
-    // Admin sửa số khách của một dòng: chặn nếu đơn ở trạng thái cuối hoặc đã có khoản PAID; điều chỉnh chỗ, tiền, giảm giá và đồng bộ danh sách hành khách theo tên mới nếu tăng số khách.
+    // Admin sửa số khách của một dòng: chặn nếu đơn ở trạng thái cuối, đã trả đủ một lần (FULL PAID) hoặc tổng mới thấp hơn số đã thu; điều chỉnh chỗ, tiền, giảm giá và đồng bộ danh sách hành khách theo tên mới nếu tăng số khách.
     @Transactional
     public PassengerNameGap updateDetailQuantity(String code, Long detailId, int adults, int children,
                                                   List<String> newAdultNames, List<String> newChildNames) {
@@ -470,7 +520,7 @@ public class BookingService {
             throw new BusinessRuleException("error.booking.finalStatus");
         }
 
-        if (paymentService.hasPaidPayment(booking.getId())) {
+        if (paymentService.hasPaidFullPayment(booking.getId())) {
             throw new BusinessRuleException("error.booking.detailQuantity.hasPaidPayment");
         }
         if (adults < 1) {
@@ -529,6 +579,10 @@ public class BookingService {
         promotionService.recalculateDiscount(booking);
         booking.recalculateTotal();
 
+        BigDecimal alreadyPaid = paymentService.paidTotal(booking.getId());
+        if (booking.getTotalAmount().compareTo(alreadyPaid) < 0) {
+            throw new BusinessRuleException("error.booking.detailQuantity.belowPaid", alreadyPaid);
+        }
         paymentService.syncPendingAmount(booking);
 
         List<String> dropped = new ArrayList<>();

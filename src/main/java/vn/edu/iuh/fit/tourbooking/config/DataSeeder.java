@@ -14,6 +14,7 @@ import vn.edu.iuh.fit.tourbooking.entity.BookingStatus;
 import vn.edu.iuh.fit.tourbooking.entity.BookingStatusHistory;
 import vn.edu.iuh.fit.tourbooking.entity.PassengerType;
 import vn.edu.iuh.fit.tourbooking.entity.Payment;
+import vn.edu.iuh.fit.tourbooking.entity.PaymentKind;
 import vn.edu.iuh.fit.tourbooking.entity.PaymentMethod;
 import vn.edu.iuh.fit.tourbooking.entity.PaymentStatus;
 import vn.edu.iuh.fit.tourbooking.entity.Role;
@@ -308,6 +309,8 @@ public class DataSeeder implements CommandLineRunner {
         return departureRepository.saveAll(all);
     }
 
+    private static final int SEED_DEPOSIT_PERCENT = 30;
+
     // Năm đơn mẫu đủ tình huống: đã xác nhận đặt cọc, chờ thanh toán, đã hoàn thành, hai dòng tour, đã huỷ + hoàn tiền.
     private void seedBookings(List<User> users, List<TourDeparture> departures) {
         User admin = users.get(0);
@@ -324,10 +327,12 @@ public class DataSeeder implements CommandLineRunner {
         bookingRepository.save(b1);
         seedHistory(b1, null, BookingStatus.PENDING, an, "Khách đặt tour trên website");
         seedHistory(b1, BookingStatus.PENDING, BookingStatus.CONFIRMED, admin, "Đã nhận tiền cọc, xác nhận chỗ");
-        seedPayment(b1, new BigDecimal("0.5"), PaymentMethod.BANK_TRANSFER, PaymentStatus.PAID,
-                "SEED-VCB-0001", b1.getBookingDate().plusDays(1), "Đặt cọc 50% khi giữ chỗ");
-        seedPayment(b1, new BigDecimal("0.5"), PaymentMethod.BANK_TRANSFER, PaymentStatus.PENDING,
-                null, null, "Còn lại, thu trước ngày khởi hành");
+        b1.setDepositPercent(SEED_DEPOSIT_PERCENT);
+        bookingRepository.save(b1);
+        seedDepositPayment(b1, PaymentMethod.BANK_TRANSFER, PaymentStatus.PAID,
+                "SEED-VCB-0001", b1.getBookingDate().plusDays(1), "Đặt cọc 30% khi giữ chỗ");
+        seedBalancePayment(b1, PaymentMethod.BANK_TRANSFER, PaymentStatus.PENDING,
+                null, null, "Phần còn lại, thu trước ngày khởi hành");
 
         Booking b2 = createBooking(binh, BookingStatus.PENDING, LocalDateTime.now().minusHours(5),
                 detail(departures.get(3), 2, 0));
@@ -346,10 +351,12 @@ public class DataSeeder implements CommandLineRunner {
         seedHistory(b3, null, BookingStatus.PENDING, cuong, "Khách đặt tour trên website");
         seedHistory(b3, BookingStatus.PENDING, BookingStatus.CONFIRMED, admin, "Đã nhận đủ tiền, xác nhận chỗ");
         seedHistory(b3, BookingStatus.CONFIRMED, BookingStatus.COMPLETED, admin, "Chuyến đi đã kết thúc");
-        seedPayment(b3, new BigDecimal("0.5"), PaymentMethod.BANK_TRANSFER, PaymentStatus.PAID,
-                "SEED-VCB-0002", b3.getBookingDate().plusDays(2), "Đặt cọc 50%");
-        seedPayment(b3, new BigDecimal("0.5"), PaymentMethod.CASH, PaymentStatus.PAID,
-                "SEED-PT-0001", b3.getBookingDate().plusDays(3), "Trả nốt tại văn phòng");
+        b3.setDepositPercent(SEED_DEPOSIT_PERCENT);
+        bookingRepository.save(b3);
+        seedDepositPayment(b3, PaymentMethod.BANK_TRANSFER, PaymentStatus.PAID,
+                "SEED-VCB-0002", b3.getBookingDate().plusDays(2), "Đặt cọc 30%");
+        seedBalancePayment(b3, PaymentMethod.CASH, PaymentStatus.PAID,
+                "SEED-PT-0001", b3.getBookingDate().plusDays(3), "Trả nốt phần còn lại tại văn phòng");
 
         Booking b4 = createBooking(an, BookingStatus.PENDING, LocalDateTime.now().minusHours(3),
                 detail(departures.get(24), 2, 2),
@@ -373,6 +380,12 @@ public class DataSeeder implements CommandLineRunner {
                 "SEED-VCB-0003", b5.getBookingDate().plusDays(1), "Đã thu đủ trước khi khách xin huỷ");
         seedPayment(b5, BigDecimal.ONE, PaymentMethod.BANK_TRANSFER, PaymentStatus.REFUNDED,
                 "SEED-REFUND-0001", LocalDateTime.now().minusDays(19), "Đã hoàn tiền 100% sau khi khách xin huỷ");
+        paymentRepository.findByBookingIdOrderByIdAsc(b5.getId()).stream()
+                .filter(pay -> pay.getStatus() == PaymentStatus.REFUNDED)
+                .forEach(pay -> {
+                    pay.setKind(PaymentKind.REFUND);
+                    paymentRepository.save(pay);
+                });
     }
 
     // Đẩy lùi ngày một lịch khởi hành về quá khứ, phục vụ đơn mẫu ở trạng thái COMPLETED.
@@ -410,6 +423,38 @@ public class DataSeeder implements CommandLineRunner {
         payment.setPaidAt(paidAt);
         payment.setNote(note);
         paymentRepository.save(payment);
+    }
+
+    // Khoản cọc mẫu: tổng đơn x 30% làm tròn tới 1.000 đ.
+    private void seedDepositPayment(Booking booking, PaymentMethod method, PaymentStatus status,
+                                    String txnRef, LocalDateTime paidAt, String note) {
+        Payment payment = new Payment(booking, seedDepositAmount(booking), method, PaymentKind.DEPOSIT);
+        payment.setStatus(status);
+        payment.setTxnRef(txnRef);
+        payment.setPaidAt(paidAt);
+        payment.setNote(note);
+        paymentRepository.save(payment);
+    }
+
+    // Khoản phần còn lại mẫu: tổng đơn - cọc, hạn = ngày đi sớm nhất - 3.
+    private void seedBalancePayment(Booking booking, PaymentMethod method, PaymentStatus status,
+                                    String txnRef, LocalDateTime paidAt, String note) {
+        Payment payment = new Payment(booking, booking.getTotalAmount().subtract(seedDepositAmount(booking)),
+                method, PaymentKind.BALANCE);
+        payment.setStatus(status);
+        payment.setTxnRef(txnRef);
+        payment.setPaidAt(paidAt);
+        payment.setNote(note);
+        payment.setDueDate(booking.getDetails().stream()
+                .map(d -> d.getDeparture().getDepartureDate())
+                .min(java.util.Comparator.naturalOrder()).orElseThrow().minusDays(3));
+        paymentRepository.save(payment);
+    }
+
+    private BigDecimal seedDepositAmount(Booking booking) {
+        return booking.getTotalAmount().multiply(BigDecimal.valueOf(SEED_DEPOSIT_PERCENT))
+                .divide(BigDecimal.valueOf(100000), 0, RoundingMode.HALF_UP)
+                .multiply(BigDecimal.valueOf(1000));
     }
 
     private void seedHistory(Booking booking, BookingStatus from, BookingStatus to, User changedBy, String reason) {

@@ -15,6 +15,10 @@ import java.util.List;
 // Biểu mẫu thanh toán: thông tin khách, hình thức thanh toán, mã giảm giá, danh sách hành khách theo từng dòng giỏ.
 public class CheckoutForm {
 
+    public static final String PLAN_FULL = "FULL";
+
+    public static final String PLAN_DEPOSIT = "DEPOSIT";
+
     @NotBlank(message = "{validation.fullName.required}")
     @Size(max = 100, message = "{validation.fullName.size}")
     private String customerName;
@@ -41,6 +45,11 @@ public class CheckoutForm {
 
     @Size(max = 30, message = "{validation.coupon.size}")
     private String couponCode;
+
+    @Pattern(regexp = "^(FULL|DEPOSIT)$", message = "{validation.paymentPlan.invalid}")
+    private String paymentPlan = PLAN_FULL;
+
+    private boolean agreeDepositTerms;
 
     @Valid
     private List<PassengerGroupForm> passengerGroups = new ArrayList<>();

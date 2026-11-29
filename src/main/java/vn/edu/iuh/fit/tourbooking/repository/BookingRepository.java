@@ -103,9 +103,17 @@ public interface BookingRepository extends JpaRepository<Booking, Long>,
                    OR b.customerEmail  LIKE %:keyword%
                    OR b.customerPhone  LIKE %:keyword%)
               AND (:status IS NULL OR b.status = :status)
+              AND (:depositOpen = false OR (
+                   EXISTS (SELECT 1 FROM Payment pd WHERE pd.booking = b
+                           AND pd.kind = vn.edu.iuh.fit.tourbooking.entity.PaymentKind.DEPOSIT
+                           AND pd.status = vn.edu.iuh.fit.tourbooking.entity.PaymentStatus.PAID)
+                   AND EXISTS (SELECT 1 FROM Payment pb WHERE pb.booking = b
+                           AND pb.kind = vn.edu.iuh.fit.tourbooking.entity.PaymentKind.BALANCE
+                           AND pb.status = vn.edu.iuh.fit.tourbooking.entity.PaymentStatus.PENDING)))
             """)
     Page<Booking> adminSearch(@Param("keyword") String keyword,
                               @Param("status") BookingStatus status,
+                              @Param("depositOpen") boolean depositOpen,
                               Pageable pageable);
 
     // Số đơn đặt trong khoảng thời gian, không tính đơn đã huỷ (đáy của phễu chuyển đổi).

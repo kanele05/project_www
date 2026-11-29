@@ -100,6 +100,7 @@ $(function () {
     initDeparturePicker();
     initEmailCheck();
     initCouponCheck();
+    initPaymentPlan();
     initGuarantee();
 });
 
@@ -497,6 +498,7 @@ function initCouponCheck() {
         if (code.length === 0) {
             $message.removeClass('text-success text-danger').empty();
             $row.addClass('d-none');
+            $(document).trigger('checkout:total', [$total.data('base')]);
             return;
         }
 
@@ -508,6 +510,7 @@ function initCouponCheck() {
                 $message.removeClass('text-danger').addClass('text-success').text(result.name);
                 $discount.text('- ' + formatMoney(result.discount));
                 $total.text(formatMoney(result.totalAfter));
+                $(document).trigger('checkout:total', [result.totalAfter]);
                 $row.removeClass('d-none');
             })
             .fail(function (xhr) {
@@ -516,6 +519,7 @@ function initCouponCheck() {
                     .text(body.message || appMessage('error.generic'));
                 $row.addClass('d-none');
                 $total.text(formatMoney($total.data('base')));
+                $(document).trigger('checkout:total', [$total.data('base')]);
             })
             .always(function () {
                 $button.prop('disabled', false);
@@ -523,6 +527,33 @@ function initCouponCheck() {
     });
 
     $total.data('base', ($total.text() || '').replace(/[^\d]/g, ''));
+}
+
+// Phương án thanh toán: hiện/ẩn ô đồng ý mất cọc theo lựa chọn, cập nhật số cọc/phần còn lại khi mã giảm giá đổi tổng.
+function initPaymentPlan() {
+    const $box = $('[data-plan-box]');
+    if ($box.length === 0) {
+        return;
+    }
+    const percent = Number($box.data('deposit-percent')) || 0;
+    const $terms = $box.find('[data-deposit-only]');
+
+    function sync() {
+        const deposit = $box.find('input[name="paymentPlan"]:checked').val() === 'DEPOSIT';
+        $terms.prop('hidden', !deposit);
+    }
+
+    $box.find('input[name="paymentPlan"]').on('change', sync);
+    sync();
+
+    // Cùng luật làm tròn với máy chủ: cọc làm tròn tới 1.000 đ (nửa lên), phần còn lại là hiệu số.
+    $(document).on('checkout:total', function (event, total) {
+        const sum = Number(total) || 0;
+        const deposit = Math.round(sum * percent / 100 / 1000) * 1000;
+        $box.find('[data-plan-total]').text(formatMoney(sum));
+        $box.find('[data-plan-deposit]').text(formatMoney(deposit));
+        $box.find('[data-plan-balance]').text(formatMoney(sum - deposit));
+    });
 }
 
 // ===== Gom khách: SSE tới /api/departures/{id}/guarantee/stream, lùi về hỏi lại mỗi 5 giây khi SSE lỗi =====

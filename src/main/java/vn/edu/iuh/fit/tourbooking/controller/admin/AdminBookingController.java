@@ -1,6 +1,7 @@
 package vn.edu.iuh.fit.tourbooking.controller.admin;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -37,13 +38,17 @@ public class AdminBookingController {
     @GetMapping
     public String list(@RequestParam(required = false) String keyword,
                        @RequestParam(required = false) BookingStatus status,
+                       @RequestParam(defaultValue = "false") boolean depositOpen,
                        @RequestParam(defaultValue = "0") int page,
                        Model model) {
-        model.addAttribute("bookingsPage", bookingService.adminSearch(keyword, status, page));
+        Page<Booking> bookingsPage = bookingService.adminSearch(keyword, status, depositOpen, page);
+        model.addAttribute("bookingsPage", bookingsPage);
+        model.addAttribute("paymentSummaries", paymentService.summariesOf(bookingsPage.getContent()));
+        model.addAttribute("depositOpen", depositOpen);
         model.addAttribute("keyword", keyword);
         model.addAttribute("status", status);
         model.addAttribute("statuses", BookingStatus.values());
-        model.addAttribute("pageUrlPrefix", buildPageUrl(keyword, status));
+        model.addAttribute("pageUrlPrefix", buildPageUrl(keyword, status, depositOpen));
         return "admin/booking/list";
     }
 
@@ -57,6 +62,7 @@ public class AdminBookingController {
 
         model.addAttribute("statusHistory", bookingStatusHistoryRepository.findByBookingCode(code));
         model.addAttribute("payments", paymentService.findByBookingId(booking.getId()));
+        model.addAttribute("paymentSummary", paymentService.summaryOf(booking));
         return "admin/booking/detail";
     }
 
@@ -126,7 +132,7 @@ public class AdminBookingController {
         return "redirect:/admin/bookings/" + code;
     }
 
-    private String buildPageUrl(String keyword, BookingStatus status) {
+    private String buildPageUrl(String keyword, BookingStatus status, boolean depositOpen) {
         StringBuilder sb = new StringBuilder("/admin/bookings?");
         if (keyword != null && !keyword.isBlank()) {
             sb.append("keyword=").append(java.net.URLEncoder.encode(keyword,
@@ -134,6 +140,9 @@ public class AdminBookingController {
         }
         if (status != null) {
             sb.append("status=").append(status.name()).append('&');
+        }
+        if (depositOpen) {
+            sb.append("depositOpen=true&");
         }
         return sb.toString();
     }

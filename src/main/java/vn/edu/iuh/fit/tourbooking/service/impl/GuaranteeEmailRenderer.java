@@ -5,8 +5,10 @@ import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.stereotype.Component;
 import org.thymeleaf.context.Context;
 import org.thymeleaf.spring6.SpringTemplateEngine;
+import vn.edu.iuh.fit.tourbooking.dto.view.BalanceNotice;
 import vn.edu.iuh.fit.tourbooking.entity.Booking;
 import vn.edu.iuh.fit.tourbooking.entity.TourDeparture;
+import vn.edu.iuh.fit.tourbooking.service.PaymentService;
 import vn.edu.iuh.fit.tourbooking.util.MessageHelper;
 
 import java.time.format.DateTimeFormatter;
@@ -21,6 +23,7 @@ public class GuaranteeEmailRenderer {
 
     private final SpringTemplateEngine templateEngine;
     private final MessageHelper messages;
+    private final PaymentService paymentService;
 
     public String guaranteedSubject(Booking booking, TourDeparture departure) {
         return messages.get("email.guaranteed.subject", departure.getTour().getName(),
@@ -31,13 +34,17 @@ public class GuaranteeEmailRenderer {
         Context context = new Context(LocaleContextHolder.getLocale());
         context.setVariable("booking", booking);
         context.setVariable("departure", departure);
+        context.setVariable("balance", paymentService.reminderNoticeOf(booking.getId()));
         return templateEngine.process("email/departure-guaranteed", context);
     }
 
     public String guaranteedPlain(Booking booking, TourDeparture departure) {
+        BalanceNotice balance = paymentService.reminderNoticeOf(booking.getId());
         return "Mã đơn   : " + booking.getCode() + "\n"
                 + "Tour     : " + departure.getTour().getName() + "\n"
-                + "Khởi hành: " + departure.getDepartureDate().format(DATE_FORMAT) + " - CHẮC CHẮN KHỞI HÀNH";
+                + "Khởi hành: " + departure.getDepartureDate().format(DATE_FORMAT) + " - CHẮC CHẮN KHỞI HÀNH"
+                + (balance == null ? "" : "\nCòn lại  : " + balance.balanceAmount() + " đ, hạn trả "
+                + balance.dueDate().format(DATE_FORMAT));
     }
 
     public String underfilledSubject(Booking booking, TourDeparture departure) {

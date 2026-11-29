@@ -21,8 +21,13 @@
 
     <div class="d-flex justify-content-between align-items-center mb-3">
         <h1 class="h4 mb-0" th:text="#{account.bookings.detail.title(${booking.code})}">Chi tiết đơn</h1>
-        <span class="badge fs-6" th:classappend="'bg-' + ${booking.status.badgeClass}"
-              th:text="#{${booking.status.messageKey}}">Trạng thái</span>
+        <div class="d-flex flex-wrap gap-2 justify-content-end">
+            <span class="badge fs-6" th:if="${paymentSummary != null}"
+                  th:classappend="'bg-' + ${paymentSummary.state().badgeClass}"
+                  th:text="#{${paymentSummary.state().messageKey}}">Tình trạng thanh toán</span>
+            <span class="badge fs-6" th:classappend="'bg-' + ${booking.status.badgeClass}"
+                  th:text="#{${booking.status.messageKey}}">Trạng thái</span>
+        </div>
     </div>
 
     <div class="row g-4">
@@ -100,6 +105,29 @@
                     </div>
                 </div>
             </div>
+
+            <!--/* Tình hình thanh toán: thanh tiến độ, và hộp nhắc phần còn lại của đơn cọc (đơn đã huỷ thì không nhắc). */-->
+            <div class="panel mt-4" th:if="${paymentSummary != null}">
+                <div class="panel__pad">
+                    <h2 class="h6 mb-3" th:text="#{account.bookings.payState}">Tình trạng thanh toán</h2>
+                    <div th:replace="~{fragments/components :: paymentProgress(${paymentSummary})}"></div>
+
+                    <div class="balance-callout mt-3"
+                         th:if="${paymentSummary.depositOrder() and paymentSummary.balanceDueDate() != null and booking.status.name() != 'CANCELLED'}">
+                        <div class="small fw-semibold text-uppercase text-muted"
+                             th:text="#{account.bookings.balance.title}">Bạn còn phần phải trả</div>
+                        <div class="balance-callout__amount"
+                             th:text="|${#numbers.formatInteger(paymentSummary.balanceDue(), 1, 'POINT')} ${#messages.msg('common.currency')}|">0 ₫</div>
+                        <div class="small fw-semibold"
+                             th:text="#{account.bookings.balance.due(${#temporals.format(paymentSummary.balanceDueDate(), 'dd/MM/yyyy')})}">Hạn trả</div>
+                        <div class="small text-muted mt-1"
+                             th:text="#{account.bookings.balance.warn(|${#numbers.formatInteger(paymentSummary.depositAmount(), 1, 'POINT')} ${#messages.msg('common.currency')}|)}">Quá hạn sẽ mất cọc.</div>
+                    </div>
+                    <p class="small text-muted mt-3 mb-0"
+                       th:if="${paymentSummary.depositOrder() and booking.status.name() == 'CANCELLED'}"
+                       th:text="#{account.bookings.balance.cancelled}">Đơn đã huỷ.</p>
+                </div>
+            </div>
         </div>
 
         <div class="col-lg-4">
@@ -138,7 +166,11 @@
 
                     <div th:if="${selfCancelPolicy.timingOk}"
                          th:with="refundText=|${#numbers.formatInteger(selfCancelPolicy.refundAmount, 1, 'POINT')} ${#messages.msg('common.currency')}|">
-                        <p class="small text-muted"
+                        <p class="small text-muted" th:if="${selfCancelPolicy.gathering}"
+                           th:text="#{account.bookings.selfCancel.gathering}">
+                            Lịch đang gom khách nên được hoàn 100%.
+                        </p>
+                        <p class="small text-muted" th:unless="${selfCancelPolicy.gathering}"
                            th:text="#{account.bookings.selfCancel.refundInfo(${selfCancelPolicy.refundPercent})}">
                             Huỷ ngay bây giờ sẽ được hoàn 100% số tiền đã thanh toán.
                         </p>
@@ -220,6 +252,8 @@
                         <div class="d-flex justify-content-between align-items-center border rounded p-2"
                              th:each="p : ${payments}">
                             <div>
+                                <div class="small text-muted fw-semibold text-uppercase"
+                                     th:text="#{${p.kind.messageKey}}">Loại khoản</div>
                                 <div class="small fw-semibold"
                                      th:text="|${#numbers.formatInteger(p.amount, 1, 'POINT')} ${#messages.msg('common.currency')}|">0 đ</div>
                                 <div class="small text-muted">
@@ -228,6 +262,8 @@
                                         &middot; <span th:text="${#temporals.format(p.paidAt, 'dd/MM/yyyy HH:mm')}">01/01/2026</span>
                                     </span>
                                 </div>
+                                <div class="small text-muted" th:if="${p.dueDate != null and p.status.name() == 'PENDING'}"
+                                     th:text="#{account.bookings.payments.due(${#temporals.format(p.dueDate, 'dd/MM/yyyy')})}">Hạn: 01/01/2026</div>
                             </div>
                             <span class="badge" th:classappend="'bg-' + ${p.status.badgeClass}"
                                   th:text="#{${p.status.messageKey}}">Trạng thái</span>

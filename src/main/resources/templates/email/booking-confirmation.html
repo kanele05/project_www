@@ -79,6 +79,25 @@
                 </tr>
             </table>
 
+            <div th:if="${!#lists.isEmpty(schedule)}" style="margin-bottom:20px;">
+                <p style="margin:0 0 6px; font-weight:bold;" th:text="#{email.booking.schedule}">Lịch thanh toán</p>
+                <table role="presentation" cellpadding="8" cellspacing="0" width="100%"
+                       style="border-collapse:collapse;">
+                    <tr th:each="p : ${schedule}">
+                        <td style="border-bottom:1px solid #dee2e6;">
+                            <span th:text="#{${p.kind.messageKey}}">Đặt cọc</span>
+                            <span th:if="${p.dueDate != null}" style="color:#6c757d; font-size:13px;">
+                                (<span th:text="#{email.booking.schedule.due}">hạn</span>
+                                <span th:text="${#temporals.format(p.dueDate, 'dd/MM/yyyy')}">01/01/2026</span>)
+                            </span>
+                        </td>
+                        <td align="right" style="border-bottom:1px solid #dee2e6; font-weight:bold;"
+                            th:text="|${#numbers.formatInteger(p.amount, 1, 'POINT')} ${#messages.msg('common.currency')}|">0 ₫</td>
+                    </tr>
+                </table>
+                <p style="margin:8px 0 0; color:#664d03; font-size:13px;" th:text="#{email.booking.schedule.forfeit}">Quá hạn sẽ mất cọc.</p>
+            </div>
+
             <p style="margin:0 0 6px; font-weight:bold;"
                th:text="#{email.booking.contact}">Thông tin liên hệ</p>
             <p style="margin:0 0 20px; color:#6c757d; font-size:14px;">

@@ -15,6 +15,10 @@ public record AppProperties(Upload upload, Mail mail, Booking booking) {
 
     public record Booking(int cutoffDays, int pendingExpiryHours, int selfCancelMinDays,
                           int fullRefundMinDays, int partialRefundPercent,
-                          @DefaultValue("5") int guaranteeDaysBefore) {
+                          @DefaultValue("5") int guaranteeDaysBefore,
+                          @DefaultValue("30") int depositPercent,
+                          @DefaultValue("10") int depositMinDays,
+                          @DefaultValue("3") int balanceDueDaysBefore,
+                          @DefaultValue("2") int balanceReminderDaysBefore) {
     }
 }
