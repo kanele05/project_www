@@ -1,22 +1,25 @@
 package vn.edu.iuh.fit.tourbooking.ai;
 
-import org.springframework.ai.embedding.EmbeddingModel;
-import org.springframework.ai.vectorstore.SimpleVectorStore;
+import org.springframework.ai.document.Document;
+import org.springframework.ai.vectorstore.VectorStore;
 
+import java.util.List;
 import java.util.Set;
 
-// SimpleVectorStore có thêm hai thao tác quản lý (liệt kê id, xoá sạch) để tải lại toàn bộ chỉ mục.
-public class TourVectorStore extends SimpleVectorStore {
+// Kho vector của tour: VectorStore chuẩn của Spring AI cộng thêm các thao tác quản lý (liệt kê id, xoá sạch, thay toàn bộ, kiểm tra bảng).
+public interface TourVectorStore extends VectorStore {
 
-    public TourVectorStore(EmbeddingModel embeddingModel) {
-        super(SimpleVectorStore.builder(embeddingModel));
-    }
+    Set<String> ids();
 
-    public Set<String> ids() {
-        return Set.copyOf(store.keySet());
-    }
+    int size();
 
-    public void clearAll() {
-        store.clear();
+    void clearAll();
+
+    // Thay toàn bộ nội dung bằng danh sách mới và trả về số tài liệu cũ đã bị gỡ.
+    int replaceAll(List<Document> documents);
+
+    // Mô tả vấn đề của nơi lưu (thiếu bảng, sai số chiều) hoặc null nếu ổn; expectedDimensions null = không biết.
+    default String schemaProblem(Integer expectedDimensions) {
+        return null;
     }
 }

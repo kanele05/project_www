@@ -18,7 +18,7 @@ final class AiTestSupport {
 
     static AiProperties props(Path dir, String embeddingModel) {
         return new AiProperties(true, "test-key", "http://localhost:0", "chat-test", embeddingModel,
-                null, 0L, dir.resolve("vector-store.json").toString(), 0.1, 30, 4, 20, 100, 500);
+                null, 0L, dir.resolve("vector-store.json").toString(), 0.1, 30, 4, 20, 100, 500, "file", "vector_store");
     }
 
     static <T> ObjectProvider<T> provider(Class<T> type, T bean) {

@@ -16,10 +16,8 @@ import java.io.File;
 import java.io.IOException;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 @Service
@@ -70,18 +68,39 @@ public class TourVectorService {
 
     public IndexStatus status() {
         TourVectorStore store = storeProvider.getIfAvailable();
-        return new IndexStatus(properties.active(), store != null,
-                store == null ? 0 : store.ids().size(), indexedAt, lastError);
+        return new IndexStatus(properties.active(), store != null, countOrZero(store), indexedAt, lastError);
     }
 
-    // Lúc khởi động: nạp tệp đã lưu nếu khớp mô hình nhúng, ngược lại nạp lại toàn bộ tour từ CSDL.
+    // Đếm số dòng trong kho; bảng chưa dựng hoặc CSDL lỗi thì coi như 0 (trang trạng thái không được sập).
+    private int countOrZero(TourVectorStore store) {
+        if (store == null) {
+            return 0;
+        }
+        try {
+            return store.size();
+        } catch (RuntimeException e) {
+            return 0;
+        }
+    }
+
+    // Lúc khởi động: kho MariaDB đã có dòng thì dùng luôn; kho tệp thì nạp tệp nếu khớp mô hình nhúng; còn lại lập chỉ mục từ CSDL tour.
     public void loadOrIndex() {
         TourVectorStore store = requireStore();
+        if (!(store instanceof FileTourVectorStore fileStore)) {
+            checkSchema(store);
+            int count = store.size();
+            if (count > 0) {
+                log.info("Kho vector trong MariaDB đã có {} tour - không lập lại chỉ mục.", count);
+                return;
+            }
+            reindexAll();
+            return;
+        }
         File file = storeFile();
         Manifest manifest = readManifest();
         if (file.isFile() && manifest != null
                 && embeddingKey().equals(manifest.embeddingKey())) {
-            store.load(file);
+            fileStore.load(file);
             indexedAt = parseTime(manifest.indexedAt());
             if (!store.ids().isEmpty()) {
                 log.info("Đã nạp {} tour từ {}", store.ids().size(), file);
@@ -91,28 +110,22 @@ public class TourVectorService {
         reindexAll();
     }
 
-    // Nạp lại toàn bộ tour đang bán (upsert theo id xác định), gỡ các tour đã ngừng bán/bị xoá, rồi lưu ra tệp.
+    // Lập lại toàn bộ tour đang bán và gỡ các tour đã ngừng bán/bị xoá (kho MariaDB: xoá sạch rồi nhúng lại trong một giao dịch).
     public synchronized IndexResult reindexAll() {
         TourVectorStore store = requireStore();
+        checkSchema(store);
         List<Tour> tours = tourRepository.findByActiveTrue();
         List<Document> documents = tours.stream().map(TourDocumentFactory::toDocument).toList();
         try {
-            if (!documents.isEmpty()) {
-                store.add(documents);
-            }
-            Set<String> keep = new HashSet<>();
-            documents.forEach(d -> keep.add(d.getId()));
-            List<String> stale = store.ids().stream().filter(id -> !keep.contains(id)).toList();
-            if (!stale.isEmpty()) {
-                store.delete(stale);
-            }
+            int removed = store.replaceAll(documents);
             similarCache.clear();
             persist(store);
             lastError = null;
-            log.info("Đã lập chỉ mục {} tour, gỡ {} tour cũ", documents.size(), stale.size());
-            return new IndexResult(documents.size(), stale.size());
+            log.info("Đã lập chỉ mục {} tour, gỡ {} tour cũ", documents.size(), removed);
+            return new IndexResult(documents.size(), removed);
         } catch (RuntimeException e) {
             lastError = e.getClass().getSimpleName() + ": " + e.getMessage();
+            log.error("Lập chỉ mục vector thất bại: {}", lastError);
             throw new AiUnavailableException("error.ai.unavailable", e);
         }
     }
@@ -138,12 +151,9 @@ public class TourVectorService {
         if (store == null) {
             return;
         }
-        String id = TourDocumentFactory.documentId(tourId);
-        if (store.ids().contains(id)) {
-            store.delete(List.of(id));
-            similarCache.clear();
-            persist(store);
-        }
+        store.delete(List.of(TourDocumentFactory.documentId(tourId)));
+        similarCache.clear();
+        persist(store);
     }
 
     // Tìm tour theo ngữ nghĩa: topK, ngưỡng giống nhau và bộ lọc metadata (giá, danh mục) dựng bằng FilterExpressionBuilder.
@@ -229,18 +239,32 @@ public class TourVectorService {
         return new File(properties.vectorStorePath() + ".meta.json");
     }
 
+    // Kho tệp: ghi tệp + tệp khoá nhúng; kho MariaDB đã ghi ngay trong CSDL nên chỉ cập nhật thời điểm lập chỉ mục.
     private void persist(TourVectorStore store) {
+        indexedAt = LocalDateTime.now();
+        if (!(store instanceof FileTourVectorStore fileStore)) {
+            return;
+        }
         try {
             File file = storeFile();
             if (file.getParentFile() != null) {
                 file.getParentFile().mkdirs();
             }
-            store.save(file);
-            indexedAt = LocalDateTime.now();
+            fileStore.save(file);
             objectMapper.writeValue(manifestFile(), new Manifest(
-                    embeddingKey(), indexedAt.toString(), store.ids().size()));
+                    embeddingKey(), indexedAt.toString(), store.size()));
         } catch (IOException e) {
             log.warn("Không lưu được chỉ mục vector ra tệp: {}", e.getMessage());
+        }
+    }
+
+    // Bảng thiếu hoặc lệch số chiều thì ghi lỗi rõ ràng (kèm cách sửa) và dừng - ứng dụng không tự chạy DDL lúc chạy.
+    private void checkSchema(TourVectorStore store) {
+        String problem = store.schemaProblem(properties.embeddingDimensions());
+        if (problem != null) {
+            lastError = problem;
+            log.error("Kho vector MariaDB không dùng được: {}", problem);
+            throw new AiUnavailableException("error.ai.unavailable");
         }
     }
 

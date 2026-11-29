@@ -23,8 +23,6 @@ import vn.edu.iuh.fit.tourbooking.repository.UserEventRepository;
 import vn.edu.iuh.fit.tourbooking.repository.UserRepository;
 import vn.edu.iuh.fit.tourbooking.security.CustomUserDetails;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -112,7 +110,6 @@ class AiDisabledSmokeTest {
     @Test
     void site_works_fully_without_an_ai_key() throws Exception {
         assertThat(context.getBeansOfType(TourVectorStore.class)).isEmpty();
-        assertThat(Files.exists(Path.of("data", "vector-store.json"))).isFalse();
 
         String home = mvc.perform(get("/")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         assertThat(home).contains("</html>").contains("AI chưa được cấu hình").doesNotContain("id=\"aiChatForm\"");

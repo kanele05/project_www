@@ -1,4 +1,4 @@
--- Cấu trúc 17 bảng của TourBookingDB (MariaDB). Không CHECK/Function/SP/Trigger - mọi ràng buộc nghiệp vụ nằm ở tầng Java.
+-- Cấu trúc 18 bảng của TourBookingDB (MariaDB). Không CHECK/Function/SP/Trigger - mọi ràng buộc nghiệp vụ nằm ở tầng Java.
 USE TourBookingDB;
 
 CREATE TABLE users (
@@ -345,6 +345,18 @@ CREATE INDEX idx_user_events_tour    ON user_events (tour_id, event_type);
 CREATE INDEX idx_user_events_time    ON user_events (occurred_at);
 CREATE INDEX idx_user_events_session ON user_events (session_id);
 CREATE INDEX idx_user_events_user    ON user_events (user_id);
+
+-- Kho vector của phần AI (Spring AI MariaDB Vector Store). metadata là LONGTEXT chứ KHÔNG phải JSON vì kiểu JSON của MariaDB
+-- tự sinh ràng buộc CHECK (json_valid) mà đề bài cấm; JSON_VALUE/JSON_EXTRACT vẫn chạy được trên văn bản.
+-- VECTOR(3072) = số chiều của gemini-embedding-001; đổi mô hình/số chiều thì sửa số này (và app.ai.embedding-dimensions) rồi chạy lại 07_vector_store.sql.
+CREATE TABLE vector_store (
+    id        UUID         NOT NULL DEFAULT uuid(),
+    content   TEXT             NULL,
+    metadata  LONGTEXT         NULL,
+    embedding VECTOR(3072) NOT NULL,
+    CONSTRAINT pk_vector_store PRIMARY KEY (id),
+    VECTOR INDEX idx_vector_store_embedding (embedding) DISTANCE=cosine
+) ENGINE=InnoDB;
 
 SELECT COUNT(*) AS so_check_constraint FROM information_schema.CHECK_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE();
 SELECT COUNT(*) AS so_function         FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE() AND ROUTINE_TYPE = 'FUNCTION';

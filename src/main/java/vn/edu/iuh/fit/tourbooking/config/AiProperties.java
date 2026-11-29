@@ -4,7 +4,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.util.StringUtils;
 
-// Cấu hình tính năng AI (tiền tố "app.ai."): công tắc, nhà cung cấp (mặc định Google Gemini qua endpoint tương thích OpenAI; đổi base-url để dùng OpenAI/Ollama), kho vector và hạn mức.
+// Cấu hình tính năng AI (tiền tố "app.ai."): công tắc, nhà cung cấp (mặc định Google Gemini qua endpoint tương thích OpenAI; đổi base-url để dùng OpenAI/Ollama), kho vector và hạn mức. Kho vector: app.ai.vector-store = mariadb (mặc định, bảng app.ai.vector-table) hoặc file (app.ai.vector-store-path).
 @ConfigurationProperties(prefix = "app.ai")
 public record AiProperties(Boolean enabled,
                            String apiKey,
@@ -19,7 +19,14 @@ public record AiProperties(Boolean enabled,
                            @DefaultValue("4") int ragTopK,
                            @DefaultValue("20") int memoryMessages,
                            @DefaultValue("10") int chatPerMinute,
-                           @DefaultValue("500") int maxMessageLength) {
+                           @DefaultValue("500") int maxMessageLength,
+                           @DefaultValue("mariadb") String vectorStore,
+                           @DefaultValue("vector_store") String vectorTable) {
+
+    // Kho vector lưu tệp JSON (chỉ cho kiểm thử trên H2); mặc định là bảng trong MariaDB.
+    public boolean fileVectorStore() {
+        return "file".equalsIgnoreCase(vectorStore);
+    }
 
     // Công tắc tường minh (AI_ENABLED) thắng; để trống thì tự bật khi có khoá API.
     public static boolean resolveEnabled(String flag, String apiKey) {

@@ -48,7 +48,7 @@ class AiChatServiceTest {
     private AiProperties props(int perMinute) {
         AiProperties base = AiTestSupport.props(Path.of("unused"), "m");
         return new AiProperties(true, "k", base.baseUrl(), base.chatModel(), base.embeddingModel(), null, 0L,
-                base.vectorStorePath(), 0.1, 30, 4, 20, perMinute, 50);
+                base.vectorStorePath(), 0.1, 30, 4, 20, perMinute, 50, "file", "vector_store");
     }
 
     private AiChatService service(FakeChatModel model, int perMinute) {

@@ -17,7 +17,12 @@ import org.springframework.context.annotation.Conditional;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
 import com.google.genai.Client;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
+import vn.edu.iuh.fit.tourbooking.ai.FileTourVectorStore;
 import vn.edu.iuh.fit.tourbooking.ai.GenAiClientFactory;
+import vn.edu.iuh.fit.tourbooking.ai.MariaDbTourVectorStore;
 import vn.edu.iuh.fit.tourbooking.ai.ThrottledEmbeddingModel;
 import vn.edu.iuh.fit.tourbooking.ai.TourTools;
 import vn.edu.iuh.fit.tourbooking.ai.TourVectorStore;
@@ -67,9 +72,16 @@ public class AiConfig {
         return GenAiClientFactory.create(apiKey, properties.baseUrl(), timeoutMs, retryDelaySeconds);
     }
 
+    // Kho vector: mặc định là bảng trong MariaDB (app.ai.vector-store=mariadb); "file" lưu tệp JSON cho kiểm thử trên H2.
     @Bean
-    public TourVectorStore tourVectorStore(EmbeddingModel embeddingModel, AiProperties properties) {
-        return new TourVectorStore(new ThrottledEmbeddingModel(embeddingModel, properties.embeddingMinIntervalMs()));
+    public TourVectorStore tourVectorStore(EmbeddingModel embeddingModel, AiProperties properties,
+                                           ObjectProvider<JdbcTemplate> jdbcTemplate,
+                                           ObjectProvider<PlatformTransactionManager> transactionManager) {
+        EmbeddingModel throttled = new ThrottledEmbeddingModel(embeddingModel, properties.embeddingMinIntervalMs());
+        if (properties.fileVectorStore()) {
+            return new FileTourVectorStore(throttled);
+        }
+        return new MariaDbTourVectorStore(jdbcTemplate, transactionManager, throttled, properties.vectorTable(), properties.embeddingDimensions());
     }
 
     @Bean

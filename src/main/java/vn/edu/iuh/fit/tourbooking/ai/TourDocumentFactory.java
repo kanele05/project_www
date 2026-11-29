@@ -3,21 +3,22 @@ package vn.edu.iuh.fit.tourbooking.ai;
 import org.springframework.ai.document.Document;
 import vn.edu.iuh.fit.tourbooking.entity.Tour;
 
+import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.UUID;
 
 // Biến một Tour thành Document để nhúng vector: id xác định (upsert), nội dung mô tả, metadata để lọc.
 public final class TourDocumentFactory {
-
-    public static final String ID_PREFIX = "tour-";
 
     private static final int MAX_DESCRIPTION_CHARS = 400;
 
     private TourDocumentFactory() {
     }
 
+    // UUID xác định sinh từ mã tour (cột id của bảng vector là UUID); cùng tour luôn ra cùng id nên upsert ghi đè đúng dòng.
     public static String documentId(Long tourId) {
-        return ID_PREFIX + tourId;
+        return UUID.nameUUIDFromBytes(("tour-" + tourId).getBytes(StandardCharsets.UTF_8)).toString();
     }
 
     public static Document toDocument(Tour tour) {

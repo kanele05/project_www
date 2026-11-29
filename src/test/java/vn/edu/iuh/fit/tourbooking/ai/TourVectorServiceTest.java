@@ -25,7 +25,7 @@ class TourVectorServiceTest {
     Path dir;
 
     private HashingEmbeddingModel embeddings;
-    private TourVectorStore store;
+    private FileTourVectorStore store;
     private TourRepository tours;
     private AiProperties props;
     private TourVectorService service;
@@ -33,7 +33,7 @@ class TourVectorServiceTest {
     @BeforeEach
     void setUp() {
         embeddings = new HashingEmbeddingModel();
-        store = new TourVectorStore(embeddings);
+        store = new FileTourVectorStore(embeddings);
         tours = mock(TourRepository.class);
         List<Tour> all = AiTestSupport.sampleTours();
         when(tours.findByActiveTrue()).thenReturn(all);
@@ -50,7 +50,7 @@ class TourVectorServiceTest {
         var result = service.reindexAll();
 
         assertThat(result.indexed()).isEqualTo(5);
-        assertThat(store.ids()).containsExactlyInAnyOrder("tour-1", "tour-2", "tour-3", "tour-4", "tour-5");
+        assertThat(store.ids()).containsExactlyInAnyOrder(id(1), id(2), id(3), id(4), id(5));
         assertThat(embeddings.calls).as("SimpleVectorStore nhúng từng tài liệu một").isEqualTo(5);
         assertThat(dir.resolve("vector-store.json")).exists();
         assertThat(dir.resolve("vector-store.json.meta.json")).exists();
@@ -67,7 +67,7 @@ class TourVectorServiceTest {
 
         assertThat(result.indexed()).isEqualTo(3);
         assertThat(result.removed()).isEqualTo(2);
-        assertThat(store.ids()).containsExactlyInAnyOrder("tour-1", "tour-2", "tour-3");
+        assertThat(store.ids()).containsExactlyInAnyOrder(id(1), id(2), id(3));
     }
 
     @Test
@@ -109,7 +109,7 @@ class TourVectorServiceTest {
         service.reindexAll();
 
         var freshEmbeddings = new HashingEmbeddingModel();
-        var freshStore = new TourVectorStore(freshEmbeddings);
+        var freshStore = new FileTourVectorStore(freshEmbeddings);
         var fresh = new TourVectorService(AiTestSupport.provider(TourVectorStore.class, freshStore), tours, props,
                 new ObjectMapper());
         fresh.loadOrIndex();
@@ -128,7 +128,7 @@ class TourVectorServiceTest {
 
         var otherProps = AiTestSupport.props(dir, "model-b");
         var freshEmbeddings = new HashingEmbeddingModel();
-        var freshStore = new TourVectorStore(freshEmbeddings);
+        var freshStore = new FileTourVectorStore(freshEmbeddings);
         var fresh = new TourVectorService(AiTestSupport.provider(TourVectorStore.class, freshStore), tours,
                 otherProps, new ObjectMapper());
         fresh.loadOrIndex();
@@ -143,15 +143,15 @@ class TourVectorServiceTest {
         hidden.setActive(false);
         when(tours.findWithCategoryById(1L)).thenReturn(Optional.of(hidden));
         service.upsert(1L);
-        assertThat(store.ids()).doesNotContain("tour-1");
+        assertThat(store.ids()).doesNotContain(id(1));
 
         hidden.setActive(true);
         service.upsert(1L);
-        assertThat(store.ids()).contains("tour-1");
+        assertThat(store.ids()).contains(id(1));
 
         when(tours.findWithCategoryById(2L)).thenReturn(Optional.empty());
         service.upsert(2L);
-        assertThat(store.ids()).doesNotContain("tour-2");
+        assertThat(store.ids()).doesNotContain(id(2));
     }
 
     @Test
@@ -179,7 +179,7 @@ class TourVectorServiceTest {
                 throw new IllegalStateException("429 Too Many Requests");
             }
         };
-        var failingStore = new TourVectorStore(failing);
+        var failingStore = new FileTourVectorStore(failing);
         var svc = new TourVectorService(AiTestSupport.provider(TourVectorStore.class, failingStore), tours,
                 props, new ObjectMapper());
 
@@ -188,10 +188,32 @@ class TourVectorServiceTest {
         assertThat(store.ids()).hasSize(5);
     }
 
+    private static String id(long tourId) {
+        return TourDocumentFactory.documentId(tourId);
+    }
+
+    @Test
+    void document_ids_are_deterministic_uuids_derived_from_the_tour_id() {
+        assertThat(id(1)).isEqualTo(id(1)).isNotEqualTo(id(2));
+        assertThat(java.util.UUID.fromString(id(1)).toString()).isEqualTo(id(1));
+        assertThat(id(1)).isEqualTo(java.util.UUID.nameUUIDFromBytes("tour-1".getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString());
+    }
+
+    @Test
+    void the_vector_store_is_chosen_by_property_and_defaults_to_mariadb() {
+        assertThat(AiTestSupport.props(dir, "m").fileVectorStore()).isTrue();
+        var asDefault = new vn.edu.iuh.fit.tourbooking.config.AiProperties(true, "k", "u", "c", "e", null, 0L, "p",
+                0.1, 30, 4, 20, 10, 50, "mariadb", "vector_store");
+        assertThat(asDefault.fileVectorStore()).isFalse();
+        assertThatThrownBy(() -> new MariaDbTourVectorStore(AiTestSupport.provider(org.springframework.jdbc.core.JdbcTemplate.class, null),
+                AiTestSupport.provider(org.springframework.transaction.PlatformTransactionManager.class, null), embeddings, "bad name; DROP", null))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
     @Test
     void document_carries_filterable_metadata() {
         var doc = TourDocumentFactory.toDocument(AiTestSupport.sampleTours().get(0));
-        assertThat(doc.getId()).isEqualTo("tour-1");
+        assertThat(doc.getId()).isEqualTo(id(1));
         assertThat(doc.getMetadata()).containsEntry("tourId", 1L).containsEntry("price", 5_990_000L)
                 .containsEntry("categoryId", 1L).containsEntry("destination", "Phú Quốc");
         assertThat(doc.getText()).contains("Phú Quốc").contains("biển");

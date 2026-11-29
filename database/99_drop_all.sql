@@ -1,6 +1,7 @@
 -- Xoá sạch toàn bộ bảng của TourBookingDB để dựng lại từ đầu (chỉ chạy trên máy phát triển).
 USE TourBookingDB;
 
+DROP TABLE IF EXISTS vector_store;
 DROP TABLE IF EXISTS user_events;
 DROP TABLE IF EXISTS booking_passengers;
 DROP TABLE IF EXISTS coupon_usages;
