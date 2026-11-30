@@ -131,7 +131,7 @@ public class MariaDbTourVectorStore implements TourVectorStore {
         } catch (RuntimeException e) {
             return "Không đọc được cấu trúc bảng " + table + ": " + e.getMessage();
         }
-        String fix = " Hãy chạy lại database/07_vector_store.sql (xoá bảng " + table + " rồi tạo lại đúng số chiều) rồi bấm Lập chỉ mục lại.";
+        String fix = " Hãy xoá bảng " + table + " (DROP TABLE) rồi chạy database/05_upgrade_existing_db.sql để tạo lại đúng số chiều, sau đó bấm Lập chỉ mục lại.";
         if (columnType == null) {
             return "Chưa có bảng " + table + " (cột embedding)." + fix;
         }

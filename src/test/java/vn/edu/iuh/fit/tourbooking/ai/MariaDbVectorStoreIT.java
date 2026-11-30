@@ -188,10 +188,10 @@ class MariaDbVectorStoreIT {
     void wrong_dimensions_or_a_missing_table_give_a_clear_instruction() {
         assertThat(store.schemaProblem(null)).isNull();
         assertThat(store.schemaProblem(DIMS)).isNull();
-        assertThat(store.schemaProblem(768)).contains("VECTOR(3072)").contains("768").contains("07_vector_store.sql");
+        assertThat(store.schemaProblem(768)).contains("VECTOR(3072)").contains("768").contains("05_upgrade_existing_db.sql");
         jdbc.execute("DROP TABLE " + TABLE);
-        assertThat(store.schemaProblem(null)).contains("Chưa có bảng").contains("07_vector_store.sql");
+        assertThat(store.schemaProblem(null)).contains("Chưa có bảng").contains("05_upgrade_existing_db.sql");
         assertThatThrownBy(service::loadOrIndex).isInstanceOf(AiUnavailableException.class);
-        assertThat(service.status().lastError()).contains("07_vector_store.sql");
+        assertThat(service.status().lastError()).contains("05_upgrade_existing_db.sql");
     }
 }

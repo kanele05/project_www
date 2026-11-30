@@ -1,6 +1,9 @@
--- Các truy vấn minh hoạ cho báo cáo, không thay đổi dữ liệu.
+-- Các truy vấn minh hoạ cho báo cáo, KHÔNG thay đổi dữ liệu. Mở bằng HeidiSQL, bôi đen từng câu rồi F9.
 USE TourBookingDB;
 
+-- ====================================================================================================
+-- Phần 1. Truy vấn minh hoạ nghiệp vụ
+-- ====================================================================================================
 SELECT 'CHECK constraint'  AS doi_tuong, COUNT(*) AS so_luong FROM information_schema.CHECK_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE()
 UNION ALL
 SELECT 'Function',         COUNT(*) FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE() AND ROUTINE_TYPE = 'FUNCTION'
@@ -115,3 +118,30 @@ SELECT email, CONCAT(LEFT(password, 7), '...') AS dau_chuoi_bam, CHAR_LENGTH(pas
 FROM users;
 
 SELECT email FROM users WHERE password NOT LIKE '$2a$%' OR CHAR_LENGTH(password) <> 60;
+
+-- ====================================================================================================
+-- Phần 2. Kho vector trong MariaDB (cần ứng dụng đã lập chỉ mục, xem /admin/ai)
+-- ====================================================================================================
+-- Điều kiện: ứng dụng đã lập chỉ mục (bảng vector_store có dữ liệu - xem /admin/ai).
+
+-- (a) Xem vector "đọc được": mỗi tour = một dòng, embedding là mảng số thực; ở đây chỉ in 80 ký tự đầu của vector cho gọn.
+--     tour_id và danh mục lấy từ cột metadata (văn bản JSON) bằng JSON_VALUE; content là đoạn mô tả đã được nhúng.
+SELECT JSON_VALUE(metadata, '$.tourId')   AS tour_id,
+       JSON_VALUE(metadata, '$.category') AS danh_muc,
+       LEFT(content, 60)                  AS noi_dung,
+       LEFT(VEC_ToText(embedding), 80)    AS vector_80_ky_tu_dau
+FROM vector_store
+ORDER BY CAST(JSON_VALUE(metadata, '$.tourId') AS UNSIGNED);
+
+-- (b) Tìm 5 tour GIỐNG tour số 1 nhất hoàn toàn bằng SQL: không cần gọi API nhúng, chỉ so vector đã lưu.
+--     VEC_DISTANCE_COSINE trả khoảng cách cosine (càng nhỏ càng giống); 1 - khoảng cách = độ giống (1 là giống hệt).
+--     Bảng tours được nối qua tourId trong metadata để hiện tên tour thật; loại chính tour số 1 khỏi kết quả.
+SELECT t.id,
+       t.name AS ten_tour,
+       ROUND(1 - VEC_DISTANCE_COSINE(v.embedding, goc.embedding), 3) AS do_giong
+FROM vector_store AS v
+JOIN vector_store AS goc ON CAST(JSON_VALUE(goc.metadata, '$.tourId') AS UNSIGNED) = 1
+JOIN tours        AS t   ON t.id = CAST(JSON_VALUE(v.metadata, '$.tourId') AS UNSIGNED)
+WHERE t.id <> 1
+ORDER BY VEC_DISTANCE_COSINE(v.embedding, goc.embedding)
+LIMIT 5;

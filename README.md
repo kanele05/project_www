@@ -82,7 +82,12 @@ HTTP -> Controller (web / admin / api) -> Service -> Repository (Spring Data JPA
 
 Prerequisites: JDK 21+, MariaDB 11.x or newer, and (optionally) a free Gemini API key from Google AI Studio.
 
-1. **Create the database.** Run the scripts in `database/` in order. `01_create_database.sql` must be run by a MariaDB admin user (it creates the `TourBookingDB` schema and the `tourapp` user); `02_schema.sql` creates the 17 tables. `03_seed_data.sql` is optional: with the default `dev` profile the app seeds demo users, 6 categories, 20 tours with departures and sample orders on its first start if the database is empty.
+1. **Create the database** (two scripts, from the project root):
+   ```bash
+   mariadb -uroot -p < database/01_create_database.sql                                   # admin user: creates TourBookingDB + the tourapp user
+   mariadb -utourapp -p --default-character-set=utf8mb4 < database/02_setup.sql          # drops old tables, creates the 18 tables, loads sample data
+   ```
+   On Windows PowerShell use `Get-Content database\02_setup.sql -Encoding UTF8 | mariadb -utourapp -p --default-character-set=utf8mb4`, or open the files in HeidiSQL and run them. `02_setup.sql` can be re-run at any time to reset the data. Optional: `03_demo.sql` loads the demo orders for the guaranteed-departure and deposit features (re-run it right before a demo), `04_sample_queries.sql` holds read-only queries for the report.
 2. **Set the database password.** The `tourapp` user and its password are defined in `database/01_create_database.sql` and read in `src/main/resources/application.properties`. Choose your own password in both places, or override it at run time without editing files:
    ```bash
    export DB_URL="jdbc:mariadb://localhost:3306/TourBookingDB"      # default
@@ -102,7 +107,7 @@ Prerequisites: JDK 21+, MariaDB 11.x or newer, and (optionally) a free Gemini AP
    ```
    Open http://localhost:8081 (change with `PORT`). The demo admin account is `admin@tourbooking.vn`; demo passwords are defined in `config/DataSeeder.java` and are for local use only.
 
-If the database already exists from an earlier version, run `database/05_user_events.sql` (idempotent) to add the behaviour-tracking table.
+If you have a database from an earlier version and want to keep its data, run `database/05_upgrade_existing_db.sql` (idempotent) instead of `02_setup.sql`.
 
 ## Tests
 
@@ -110,12 +115,12 @@ If the database already exists from an earlier version, run `database/05_user_ev
 ./mvnw test
 ```
 
-The 86 automated tests need no MariaDB and no API key: they run on in-memory H2 in MariaDB mode, and the AI tests use a fake Gemini server that also enforces the `thought_signature` rule. They cover the price-hint parser, embedding throttling, vector indexing and search, chat service and tool loop, recommendations, behaviour tracking and statistics, the rate limiter, and full-application smoke tests with AI enabled and disabled.
+The 123 automated tests need no MariaDB and no API key: they run on in-memory H2 in MariaDB mode, and the AI tests use a fake Gemini server that also enforces the `thought_signature` rule. They cover the price-hint parser, embedding throttling, vector indexing and search, chat service and tool loop, recommendations, behaviour tracking and statistics, the rate limiter, and full-application smoke tests with AI enabled and disabled.
 
 ## Project structure
 
 ```
-database/                 MariaDB scripts: create DB, schema (17 tables), seed data, sample queries, drop
+database/                 MariaDB scripts: 01 create DB + user, 02 setup (schema + data), 03 demo data, 04 sample queries, 05 upgrade an old DB
 src/main/java/vn/edu/iuh/fit/tourbooking/
   ai/                     Embeddings, vector store, semantic search, chat service, chatbot tools
   config/                 Security, i18n, AI wiring, properties, demo data seeder
