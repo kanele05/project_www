@@ -150,11 +150,13 @@ class TourToolsTest {
         assertThat(list.get(0).balanceDueDate()).isEqualTo(far.minusDays(3).toString());
         assertThat(list.get(1).depositAvailable()).isFalse();
         assertThat(list.get(1).balanceDueDate()).isNull();
+        assertThat(list.get(1).depositMinDays()).isEqualTo(10);
     }
 
     @Test
     void system_prompt_mentions_guests_and_deposit() {
-        assertThat(AiConfigAccess.systemPrompt()).contains("guests").contains("đặt cọc");
+        assertThat(AiConfigAccess.systemPrompt()).contains("guests").contains("đặt cọc")
+                .contains("depositAvailable = false").contains("thanh toán toàn bộ");
     }
 
     @Test

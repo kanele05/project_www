@@ -41,7 +41,7 @@ public class TourTools {
                                  long priceAdultVnd, long priceChildVnd,
                                  String guaranteeStatus, Integer minParticipants, int bookedSeats,
                                  int missingToGuarantee, String guaranteeDeadline, Boolean guaranteedIfYouBook,
-                                 boolean depositAvailable, int depositPercent, String balanceDueDate) {
+                                 boolean depositAvailable, int depositPercent, int depositMinDays, String balanceDueDate) {
     }
 
     private final SemanticSearchService searchService;
@@ -112,7 +112,7 @@ public class TourTools {
                 d.getPriceAdult().longValue(), d.getPriceChild().longValue(),
                 status, threshold ? d.getMinParticipants() : null, booked, missing,
                 threshold ? d.guaranteeDeadline(booking.guaranteeDaysBefore()).toString() : null,
-                guaranteedIfYouBook, deposit, booking.depositPercent(),
+                guaranteedIfYouBook, deposit, booking.depositPercent(), booking.depositMinDays(),
                 deposit ? d.getDepartureDate().minusDays(booking.balanceDueDaysBefore()).toString() : null);
     }
 
