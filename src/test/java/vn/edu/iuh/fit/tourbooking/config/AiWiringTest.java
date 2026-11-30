@@ -97,7 +97,7 @@ class AiWiringTest {
             assertThat(ctx.getBeansOfType(OpenAiChatModel.class)).isEmpty();
             assertThat(ctx.getBeansOfType(Client.class)).hasSize(1);
             GoogleGenAiChatProperties chat = ctx.getBean(GoogleGenAiChatProperties.class);
-            assertThat(chat.getOptions().getModel()).isEqualTo("gemini-2.5-flash");
+            assertThat(chat.getOptions().getModel()).isEqualTo("gemini-3.5-flash-lite");
             assertThat(chat.getOptions().getTemperature()).isEqualTo(0.3);
             // KHÔNG bật includeThoughts: Spring AI 1.1.8 không lọc phần "thought" nên bật sẽ làm lọt tóm tắt suy nghĩ vào câu trả lời.
             assertThat(chat.getOptions().getIncludeThoughts()).isNull();

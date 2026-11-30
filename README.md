@@ -47,7 +47,7 @@ flowchart LR
     G --> R[Answer with tour links]
 ```
 
-Models and defaults (all overridable by environment variables): chat `gemini-2.5-flash` (`AI_CHAT_MODEL`), embeddings `gemini-embedding-001` (`AI_EMBEDDING_MODEL`). The vector store is Spring AI's `SimpleVectorStore` (in memory, persisted to `data/vector-store.json`); the 20 seeded tours are indexed at startup and a tour is re-indexed whenever an admin changes it.
+Models and defaults (all overridable by environment variables): chat `gemini-3.5-flash-lite` (`AI_CHAT_MODEL`), embeddings `gemini-embedding-001` (`AI_EMBEDDING_MODEL`). The vector store is Spring AI's `SimpleVectorStore` (in memory, persisted to `data/vector-store.json`); the 20 seeded tours are indexed at startup and a tour is re-indexed whenever an admin changes it.
 
 ## Tech stack
 
@@ -92,7 +92,7 @@ Prerequisites: JDK 21+, MariaDB 11.x or newer, and (optionally) a free Gemini AP
 3. **(Optional) enable AI.**
    ```bash
    export GEMINI_API_KEY="<your-gemini-api-key>"   # empty or missing = AI disabled
-   export AI_CHAT_MODEL="gemini-2.5-flash"         # optional override
+   export AI_CHAT_MODEL="gemini-3.5-flash-lite"         # optional override
    ```
    Other optional variables: `AI_ENABLED`, `AI_EMBEDDING_MODEL`, `AI_VECTOR_STORE_PATH`, `AI_SIMILARITY_THRESHOLD`, and `AI_CHAT_PROVIDER=openai` with `AI_BASE_URL`, `AI_CHAT_PATH`, `AI_EMBEDDINGS_PATH` to use an OpenAI-compatible server instead.
 4. **(Optional) real emails.** The default `app.mail.mode=console` only logs emails. For SMTP set `app.mail.mode=smtp` plus `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM`.

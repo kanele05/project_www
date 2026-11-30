@@ -9,7 +9,7 @@ import org.springframework.util.StringUtils;
 public record AiProperties(Boolean enabled,
                            String apiKey,
                            @DefaultValue("https://generativelanguage.googleapis.com") String baseUrl,
-                           @DefaultValue("gemini-2.5-flash") String chatModel,
+                           @DefaultValue("gemini-3.5-flash-lite") String chatModel,
                            @DefaultValue("gemini-embedding-001") String embeddingModel,
                            Integer embeddingDimensions,
                            @DefaultValue("700") long embeddingMinIntervalMs,
