@@ -2,6 +2,8 @@ package vn.edu.iuh.fit.tourbooking.service;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import jakarta.annotation.PostConstruct;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import vn.edu.iuh.fit.tourbooking.repository.BookingRepository;
@@ -19,12 +21,27 @@ public class GuaranteeDeadlineScheduler {
     private final BookingService bookingService;
     private final BookingRepository bookingRepository;
 
+    // Công tắc tự chạy: app.scheduler.auto-run=false (biến SCHEDULER_AUTO_RUN) thì chỉ chạy khi admin bấm nút, dùng khi demo.
+    @Value("${app.scheduler.auto-run:true}")
+    private boolean autoRun;
+
+    // Nhắc trong log lúc khởi động nếu đang tắt tự chạy, để khỏi quên bật lại.
+    @PostConstruct
+    void logAutoRun() {
+        if (!autoRun) {
+            log.warn("Bộ hẹn giờ hạn chốt gom khách KHÔNG tự chạy (app.scheduler.auto-run=false): chỉ chạy khi bấm nút ở trang quản trị.");
+        }
+    }
+
     public record RunResult(int departuresClosed, int bookingsCancelled, int failed) {
     }
 
     // Chạy định kỳ; cố ý KHÔNG @Transactional để mỗi lời gọi sang bean khác tự mở giao dịch riêng (gotcha #64).
     @Scheduled(fixedDelay = 15, initialDelay = 1, timeUnit = TimeUnit.MINUTES)
     public void scheduledRun() {
+        if (!autoRun) {
+            return;
+        }
         try {
             runNow();
         } catch (RuntimeException e) {
