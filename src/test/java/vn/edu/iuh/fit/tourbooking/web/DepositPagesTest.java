@@ -151,11 +151,12 @@ class DepositPagesTest {
 
         String detail = body(get("/account/bookings/{code}", b.getCode()).with(user(an())));
         assertThat(detail).contains("balance-callout").contains("pay-progress").contains("role=\"progressbar\"")
-                .contains("864.567");
+                .contains("864.567")
+                .contains("balance-pay-early").contains("ghi rõ mã đơn " + b.getCode());
 
         bookingService.cancelBySelf(b.getCode(), users.findByEmail("khanglehoang2602@gmail.com").orElseThrow().getId());
         String cancelled = body(get("/account/bookings/{code}", b.getCode()).with(user(an())));
-        assertThat(cancelled).doesNotContain("balance-callout").contains("pay-progress");
+        assertThat(cancelled).doesNotContain("balance-callout").doesNotContain("balance-pay-early").contains("pay-progress");
     }
 
     @Test

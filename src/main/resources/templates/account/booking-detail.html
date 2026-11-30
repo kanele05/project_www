@@ -122,6 +122,8 @@
                              th:text="#{account.bookings.balance.due(${#temporals.format(paymentSummary.balanceDueDate(), 'dd/MM/yyyy')})}">Hạn trả</div>
                         <div class="small text-muted mt-1"
                              th:text="#{account.bookings.balance.warn(|${#numbers.formatInteger(paymentSummary.depositAmount(), 1, 'POINT')} ${#messages.msg('common.currency')}|)}">Quá hạn sẽ mất cọc.</div>
+                        <div class="small text-muted mt-1 balance-pay-early"
+                             th:text="#{account.bookings.balance.payEarly(${booking.code})}">Có thể trả sớm trước hạn.</div>
                     </div>
                     <p class="small text-muted mt-3 mb-0"
                        th:if="${paymentSummary.depositOrder() and booking.status.name() == 'CANCELLED'}"
