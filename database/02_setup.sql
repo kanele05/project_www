@@ -408,7 +408,7 @@ VALUES
  (2, 'Nguyễn Văn An',     'khanglehoang2602@gmail.com',
      '$2a$10$XuHU4Pp6gFEL9A4GqPa2MO2pZwy9lxeFZYmmocoamnVUIayjOf0cG',
      '0912345678', '25 Lê Lợi, Quận 1, TP. Hồ Chí Minh',         'CUSTOMER', 1, NOW(6), NOW(6)),
- (3, 'Trần Thị Bình',     'binh.tran@gmail.com',
+ (3, 'Trần Thị Bình',     'khanglehoang2602+binh@gmail.com',
      '$2a$10$XuHU4Pp6gFEL9A4GqPa2MO2pZwy9lxeFZYmmocoamnVUIayjOf0cG',
      '0987654321', '48 Trần Hưng Đạo, Hải Châu, Đà Nẵng',        'CUSTOMER', 1, NOW(6), NOW(6)),
  (4, 'Lê Quốc Cường',     'cuong.le@gmail.com',

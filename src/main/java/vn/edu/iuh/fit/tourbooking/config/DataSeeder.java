@@ -91,7 +91,7 @@ public class DataSeeder implements CommandLineRunner {
         an.setPhone("0912345678");
         an.setAddress("25 Lê Lợi, Quận 1, TP. Hồ Chí Minh");
 
-        User binh = new User("Trần Thị Bình", "binh.tran@gmail.com", hashed, Role.CUSTOMER);
+        User binh = new User("Trần Thị Bình", "khanglehoang2602+binh@gmail.com", hashed, Role.CUSTOMER);
         binh.setPhone("0987654321");
         binh.setAddress("48 Trần Hưng Đạo, Hải Châu, Đà Nẵng");
 

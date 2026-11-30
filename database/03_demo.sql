@@ -66,7 +66,7 @@ SELECT 'TBDEMOUF2', u.id, NOW() - INTERVAL 2 HOUR, u.full_name, u.email, u.phone
        u.address, 1 * d.price_adult, NULL, 0, 'PENDING',
        NULL, 'BANK_TRANSFER', NOW(), NOW()
   FROM users u JOIN tour_departures d ON d.id = @lich_thieu
- WHERE u.email = 'binh.tran@gmail.com';
+ WHERE u.email = 'khanglehoang2602+binh@gmail.com';
 
 -- Chi tiết đơn (giá lấy từ lịch B).
 INSERT INTO booking_details (booking_id, departure_id, tour_name_snapshot, num_adults, num_children,
@@ -223,7 +223,7 @@ SELECT 'TBDEMODP2', u.id, NOW(), u.full_name, u.email, u.phone,
        u.address, 2 * d.price_adult, NULL, 0, 'CONFIRMED',
        NULL, 'BANK_TRANSFER', 30, NOW(), NOW()
   FROM users u JOIN tour_departures d ON d.id = @lich_b
- WHERE u.email = 'binh.tran@gmail.com';
+ WHERE u.email = 'khanglehoang2602+binh@gmail.com';
 
 -- Chi tiết đơn (giá lấy từ lịch của đơn).
 INSERT INTO booking_details (booking_id, departure_id, tour_name_snapshot, num_adults, num_children,

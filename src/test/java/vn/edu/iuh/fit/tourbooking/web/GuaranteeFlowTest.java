@@ -150,7 +150,7 @@ class GuaranteeFlowTest {
         assertThat(reload(d.getId()).getGuaranteeStatus()).isEqualTo(GuaranteeStatus.GATHERING);
         assertThat(reload(d.getId()).getBookedSeats()).isEqualTo(2);
 
-        Booking second = order("binh.tran@gmail.com", d, 1, 0);
+        Booking second = order("khanglehoang2602+binh@gmail.com", d, 1, 0);
         TourDeparture after = reload(d.getId());
         assertThat(after.getGuaranteeStatus()).isEqualTo(GuaranteeStatus.GUARANTEED);
         assertThat(events.stream(DepartureGuaranteedEvent.class))
@@ -171,7 +171,7 @@ class GuaranteeFlowTest {
         TourDeparture d = newDeparture(3L, 10, 5);
         Booking paid = order("khanglehoang2602@gmail.com", d, 2, 0);
         pay(paid);
-        Booking unpaid = order("binh.tran@gmail.com", d, 1, 0);
+        Booking unpaid = order("khanglehoang2602+binh@gmail.com", d, 1, 0);
         BigDecimal paidAmount = bookings.findByCode(paid.getCode()).orElseThrow().getTotalAmount();
 
         // Chưa tới hạn chốt: chạy kiểm tra không đụng gì tới lịch này.
