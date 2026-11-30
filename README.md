@@ -1,139 +1,200 @@
-# TourBooking
+# TourBooking - Website đặt tour du lịch
 
-A bilingual (Vietnamese / English) tour booking website built with Spring Boot, Thymeleaf and MariaDB. Customers search for tours, pick a departure, check out, pay and review; admins manage tours, departures, orders, refunds, promotions and see revenue and behaviour statistics. An optional AI layer (Spring AI + Google Gemini) adds semantic tour search, similar-tour recommendations and a RAG chatbot that can call tools. If no API key is configured, the AI layer switches itself off and the rest of the app works unchanged.
+Đồ án môn **Lập trình WWW (Java)** - Trường Đại học Công nghiệp TP.HCM (IUH).
 
-## Features
+Website đặt tour song ngữ (Việt / Anh) xây dựng bằng Spring Boot, Thymeleaf và MariaDB. Khách tìm tour, chọn lịch khởi hành, đặt chỗ, thanh toán (trả đủ hoặc đặt cọc) và đánh giá; quản trị viên quản lý tour, lịch khởi hành, đơn đặt, hoàn tiền, khuyến mãi và xem thống kê. Phần trí tuệ nhân tạo (Spring AI + Google Gemini) là **tuỳ chọn**: tìm tour theo ý nghĩa câu hỏi, gợi ý tour tương tự và trợ lý chat biết gọi công cụ. Không có khoá API thì phần AI tự tắt, các chức năng còn lại vẫn chạy đầy đủ.
 
-**Customers**
-- Browse and filter tours by category, destination, price and sort order; keyword search or natural-language search (see AI features).
-- Tour detail pages with itinerary, images, departures with seats left, and approved reviews.
-- Session-based cart, checkout with a passenger list, promotion codes, and payment records.
-- Account area: order history and detail, self-service cancellation with a refund policy, profile and password change, reviews for completed tours.
-- Registration (welcome email), login, VI/EN language switch.
+## Mục lục
 
-**Admins**
-- Dashboard with revenue statistics and an analytics page built from tracked user events.
-- CRUD for tours (image upload), categories, departures, promotions (with usage history) and users.
-- Order management: confirm, complete, cancel (with automatic refund of paid amounts), read-only order detail with passenger lists.
-- Review moderation and contact-message inbox.
-- AI admin page: index status and a "re-index" button for the tour vector index.
+- [Tính năng](#tính-năng)
+- [Công nghệ](#công-nghệ)
+- [Cài đặt và chạy (IntelliJ IDEA + HeidiSQL)](#cài-đặt-và-chạy-intellij-idea--heidisql)
+- [Cấu hình tuỳ chọn (biến môi trường)](#cấu-hình-tuỳ-chọn-biến-môi-trường)
+- [Sự cố thường gặp](#sự-cố-thường-gặp)
+- [Chạy kiểm thử](#chạy-kiểm-thử)
+- [Kiến trúc và cấu trúc thư mục](#kiến-trúc-và-cấu-trúc-thư-mục)
 
-## AI features
+## Tính năng
 
-All AI features are optional and degrade gracefully: if the API key is missing, the provider fails or nothing is found, the app falls back to plain keyword search / same-category recommendations.
+**Khách hàng**
+- Xem và lọc tour theo danh mục, điểm đến, giá, sắp xếp; tìm theo từ khoá hoặc bằng câu tự nhiên ("biển yên tĩnh cho gia đình dưới 5 triệu").
+- Trang chi tiết tour: lịch trình từng ngày, ảnh, các lịch khởi hành còn chỗ, đánh giá đã duyệt.
+- Giỏ hàng, thanh toán kèm danh sách hành khách, mã khuyến mãi.
+- **Đặt cọc 30%** khi lịch đi sớm nhất còn từ 10 ngày trở lên; phần còn lại trả trước ngày đi 3 ngày (được nhắc qua thư), quá hạn thì đơn bị huỷ và mất cọc. Khách có thể trả phần còn lại sớm bất cứ lúc nào.
+- **Tour chắc chắn khởi hành (gom khách)**: lịch có số khách tối thiểu hiển thị thanh tiến độ "đã đặt / tối thiểu", **tự cập nhật trực tiếp** (Server-Sent Events) khi có người đặt; đủ khách thì lịch được chốt, tới hạn chốt mà thiếu khách thì đơn được huỷ và hoàn 100%.
+- Tài khoản: lịch sử và chi tiết đơn, tự huỷ đơn theo chính sách hoàn tiền, hồ sơ, đổi mật khẩu, đánh giá tour đã đi.
+- Đăng ký (có thư chào mừng), đăng nhập, chuyển ngôn ngữ Việt / Anh.
 
-| Feature | How it works |
+**Quản trị viên**
+- Trang tổng quan có biểu đồ doanh thu, đơn sắp tới hạn trả, lịch sắp tới hạn chốt; trang phân tích hành vi người dùng.
+- Quản lý tour (tải ảnh), danh mục, lịch khởi hành (đặt ngưỡng gom khách), khuyến mãi, tài khoản.
+- Quản lý đơn: xác nhận, hoàn thành, huỷ (tự hoàn khoản đã thu), đánh dấu đã thu từng khoản (cọc / phần còn lại).
+- Nút "Chạy kiểm tra hạn chốt ngay" và "Chạy kiểm tra hạn thanh toán ngay" (bình thường hệ thống tự kiểm tra mỗi 15 phút).
+- Duyệt đánh giá, hộp thư liên hệ, trang quản lý AI (lập chỉ mục lại kho vector).
+
+**Trí tuệ nhân tạo (tuỳ chọn)**
+
+| Chức năng | Cách hoạt động |
 |---|---|
-| Semantic search | Each active tour is turned into a text document (name, category, destination, duration, transport, description) and embedded with `gemini-embedding-001`. A query is embedded, matched against the vector store (top-k 30, similarity threshold 0.5) with metadata filters for price and category, and a small parser extracts price hints from the sentence. Falls back to keyword (`LIKE`) search. |
-| Similar tours / "You may like" | Nearest neighbours in the same vector index, re-ranked with a popularity weight (0.7 similarity + 0.3 popularity) using the user's recent tracked events. Falls back to same category, then to popular tours. |
-| RAG chatbot | Spring AI `ChatClient` with a system prompt, a 20-message sliding conversation memory per session, a `QuestionAnswerAdvisor` that retrieves the top 4 matching tours from the vector store, and tool calling. Rate limited per session, message length capped at 500 characters. |
+| Tìm kiếm ngữ nghĩa | Mỗi tour được nhúng thành vector bằng `gemini-embedding-001` và lưu trong bảng `vector_store` (kiểu `VECTOR` của MariaDB). Câu hỏi được nhúng rồi so khớp, kèm bộ lọc giá / danh mục tách từ câu. Không có AI thì lùi về tìm theo từ khoá. |
+| Tour tương tự, "Có thể bạn thích" | Láng giềng gần nhất trong kho vector, trộn thêm độ phổ biến từ hành vi người dùng. Không có AI thì lấy tour cùng danh mục. |
+| Trợ lý chat (RAG + gọi công cụ) | Spring AI `ChatClient`, nhớ 20 tin nhắn gần nhất, lấy 4 tour liên quan nhất làm ngữ cảnh, và gọi công cụ `searchTours`, `getDepartures` (kèm tiến độ gom khách và điều kiện đặt cọc), `addToCart`. Chatbot **không** thanh toán thay khách. |
 
-Chatbot tools (`ai/TourTools.java`):
-- `searchTours(query, maxPriceVnd)` - semantic search, up to 5 tours.
-- `getDepartures(tourId)` - bookable departures with seats left and prices.
-- `addToCart(departureId, adults, children)` - adds to the visitor's session cart. There is deliberately no payment or order tool; the customer completes checkout themselves.
+## Công nghệ
 
-If the provider rejects a tool-calling round with a 4xx error (e.g. a missing `thought_signature` on Gemini 3 models), the service retries once with a RAG-only client without tools.
+| Hạng mục | Công nghệ |
+|---|---|
+| Ngôn ngữ | Java 21 |
+| Framework | Spring Boot 3.5.16 (Web MVC, Data JPA, Security, Validation, Mail) |
+| AI | Spring AI 1.1.8 (Google GenAI cho chat, điểm truy cập tương thích OpenAI cho embedding, MariaDB Vector Store) |
+| Giao diện | Thymeleaf, Bootstrap 5.3, Bootstrap Icons, jQuery |
+| Cơ sở dữ liệu | MariaDB **11.7 trở lên** (nhóm dùng 12.2); Hibernate `ddl-auto=validate` |
+| Build | Maven (có sẵn Maven Wrapper), Lombok |
+| Kiểm thử | JUnit 5, Spring Boot Test, H2 chế độ MariaDB |
 
-```mermaid
-flowchart LR
-    U[Customer message] --> L[Rate limit + length check]
-    L --> C[ChatClient]
-    M[(Chat memory<br/>last 20 messages)] --> C
-    V[(Vector store<br/>tour embeddings)] -- top 4 tours --> C
-    C <-->|tool calls| T[searchTours / getDepartures / addToCart]
-    T --> S[(Services + MariaDB)]
-    C --> G[Gemini chat model]
-    G --> R[Answer with tour links]
+## Cài đặt và chạy (IntelliJ IDEA + HeidiSQL)
+
+### Bước 1. Chuẩn bị phần mềm
+
+| Phần mềm | Ghi chú |
+|---|---|
+| **MariaDB Server 11.7 trở lên** | Tải ở https://mariadb.org/download. Bản 11.7 mới có kiểu `VECTOR` mà bảng kho vector cần. Khi cài, **nhớ mật khẩu `root`**, giữ cổng **3306**. Bộ cài Windows có sẵn tuỳ chọn cài kèm **HeidiSQL**. |
+| **HeidiSQL** | Nếu chưa cài kèm MariaDB: https://www.heidisql.com/download.php |
+| **IntelliJ IDEA** | Bản Community hay Ultimate đều được. |
+| **JDK 21 trở lên** | Không cần cài trước: IntelliJ tải được ở bước 3. |
+| **Git** | Để IntelliJ tải mã nguồn từ GitHub. |
+
+### Bước 2. Dựng cơ sở dữ liệu bằng HeidiSQL
+
+Chỉ cần chạy **2 file**: `01_create_database.sql` rồi `02_setup.sql`. Tải mã nguồn về trước (bước 3, mục 1) để có thư mục `database/`.
+
+1. Mở HeidiSQL, bấm **New** (góc dưới bên trái) để tạo phiên kết nối mới:
+   - **Network type**: `MariaDB or MySQL (TCP/IP)`
+   - **Hostname / IP**: `127.0.0.1`
+   - **User**: `root` - **Password**: mật khẩu root đã đặt khi cài MariaDB
+   - **Port**: `3306`
+   - Bấm **Open**.
+2. Vào **File → Load SQL file...**, chọn `database/01_create_database.sql`. Ở ô **Encoding** của hộp thoại chọn **UTF-8** (để tiếng Việt không bị lỗi), bấm **Open**.
+3. Bấm nút **Execute SQL** (hình tam giác ▶ màu xanh) hoặc phím **F9**. Script tạo cơ sở dữ liệu `TourBookingDB` và tài khoản `tourapp`. Mật khẩu của `tourapp` trong script đã khớp sẵn với `application.properties`, **không cần sửa gì**.
+4. Làm tương tự với `database/02_setup.sql` (Load SQL file → UTF-8 → F9). Script xoá bảng cũ nếu có, tạo 18 bảng và đổ dữ liệu mẫu: 4 tài khoản, 6 danh mục, 20 tour, 60 lịch khởi hành và vài đơn mẫu.
+5. Bấm **F5** ở cột bên trái: thấy `TourBookingDB` với 18 bảng là xong.
+
+> Muốn làm mới dữ liệu về như ban đầu thì chạy lại `02_setup.sql` (sẽ **mất hết** dữ liệu đang có).
+
+Các file còn lại trong `database/` (không bắt buộc):
+
+| File | Dùng khi nào |
+|---|---|
+| `03_demo.sql` | Dữ liệu demo cho hai chức năng gom khách và đặt cọc. Chạy lại ngay trước buổi demo. |
+| `04_sample_queries.sql` | Truy vấn minh hoạ cho báo cáo (không đổi dữ liệu), kể cả truy vấn kho vector. |
+| `05_upgrade_existing_db.sql` | Chỉ cho ai đang có CSDL từ phiên bản cũ mà muốn giữ dữ liệu: thêm bảng / cột còn thiếu. |
+
+### Bước 3. Mở và chạy dự án bằng IntelliJ IDEA
+
+1. **Tải mã nguồn**: ở màn hình chào của IntelliJ chọn **Get from VCS** (hoặc **File → New → Project from Version Control...**), dán `https://github.com/kanele05/project_www.git`, bấm **Clone**. Khi được hỏi, chọn **Trust Project**.
+2. **Chờ Maven tải thư viện**: IntelliJ tự nhận đây là dự án Maven (thanh tiến trình ở góc dưới). Nếu không tự chạy, mở cửa sổ **Maven** (bên phải) và bấm **Reload All Maven Projects** (biểu tượng hai mũi tên xoay vòng).
+3. **Chọn JDK**: **File → Project Structure... → Project → SDK**. Chọn một JDK 21 trở lên; chưa có thì chọn **Download JDK...** (ví dụ Amazon Corretto 21), bấm **OK**.
+4. **Bật Lombok**: **File → Settings → Build, Execution, Deployment → Compiler → Annotation Processors**, tích **Enable annotation processing**. (IntelliJ cũng thường hiện thông báo hỏi bật, bấm **Enable** là được.)
+5. **Chạy ứng dụng**: mở `src/main/java/vn/edu/iuh/fit/tourbooking/TourBookingApplication.java`, bấm nút ▶ màu xanh cạnh dòng `public class TourBookingApplication`, chọn **Run 'TourBookingApplication'**.
+6. Chờ cửa sổ **Run** in dòng `Started TourBookingApplication`, rồi mở trình duyệt: **http://localhost:8081**
+
+### Bước 4. Đăng nhập bằng tài khoản mẫu
+
+Mật khẩu của mọi tài khoản mẫu đều là **`123456`**.
+
+| Email | Vai trò |
+|---|---|
+| `admin@tourbooking.vn` | Quản trị viên (vào trang quản trị ở `/admin`) |
+| `khanglehoang2602@gmail.com` | Khách hàng - Nguyễn Văn An |
+| `khanglehoang2602+binh@gmail.com` | Khách hàng - Trần Thị Bình |
+| `cuong.le@gmail.com` | Khách hàng - Lê Quốc Cường |
+
+> Hai tài khoản An và Bình dùng hộp thư thật của nhóm để nhận thư demo (Gmail bỏ qua phần sau dấu `+`, nên cả hai cùng về một hộp thư).
+
+## Cấu hình tuỳ chọn (biến môi trường)
+
+Không đặt gì thì ứng dụng vẫn chạy: AI tắt, thư điện tử chỉ in ra cửa sổ Run thay vì gửi thật.
+
+Cách đặt trong IntelliJ: **Run → Edit Configurations... → TourBookingApplication → Environment variables**, nhập dạng `TEN=giá_trị`, các biến cách nhau bằng dấu `;`. Ví dụ:
+
+```
+GEMINI_API_KEY=khoá_của_bạn;APP_MAIL_MODE=smtp;MAIL_USERNAME=ban@gmail.com;MAIL_PASSWORD=mật_khẩu_ứng_dụng
 ```
 
-Models and defaults (all overridable by environment variables): chat `gemini-3.5-flash-lite` (`AI_CHAT_MODEL`), embeddings `gemini-embedding-001` (`AI_EMBEDDING_MODEL`). The vector store is Spring AI's `SimpleVectorStore` (in memory, persisted to `data/vector-store.json`); the 20 seeded tours are indexed at startup and a tour is re-indexed whenever an admin changes it.
-
-## Tech stack
-
-| Area | Technology |
+| Biến | Ý nghĩa |
 |---|---|
-| Language / runtime | Java 21 |
-| Framework | Spring Boot 3.5.16 (Web MVC, Data JPA, Security, Validation, Mail) |
-| AI | Spring AI 1.1.8 (Google GenAI starter for chat, OpenAI-compatible starter for embeddings, `SimpleVectorStore`, `QuestionAnswerAdvisor`) |
-| View | Thymeleaf with Spring Security extras, Bootstrap 5.3.3, jQuery 3.7.1, Bootstrap Icons 1.11.3 (WebJars) |
-| Database | MariaDB (developed against 12.2) via the MariaDB JDBC driver; Hibernate with `ddl-auto=validate` |
-| Build | Maven (wrapper included), Lombok |
-| Tests | JUnit 5, Spring Boot Test, Spring Security Test, H2 in MariaDB mode |
+| `GEMINI_API_KEY` | Khoá Gemini miễn phí ở https://aistudio.google.com/apikey. Có khoá thì bật tìm kiếm ngữ nghĩa, gợi ý và trợ lý chat; lần đầu chạy, ứng dụng tự lập chỉ mục 20 tour. |
+| `AI_CHAT_MODEL` | Đổi mô hình chat (mặc định `gemini-3.5-flash-lite`). |
+| `APP_MAIL_MODE=smtp` | Gửi thư thật qua SMTP (mặc định `console`: chỉ in thư ra log). |
+| `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM` | Tài khoản gửi thư. Với Gmail, `MAIL_PASSWORD` là **mật khẩu ứng dụng** (App Password), không phải mật khẩu đăng nhập. |
+| `SCHEDULER_AUTO_RUN=false` | Tắt việc tự kiểm tra hạn chốt / hạn thanh toán mỗi 15 phút; khi đó chỉ chạy khi bấm nút trong trang quản trị. Dùng khi demo. |
+| `PORT` | Đổi cổng web (mặc định `8081`). |
+| `DB_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD` | Đổi CSDL / tài khoản CSDL nếu không dùng mặc định. |
 
-## Architecture
+## Sự cố thường gặp
+
+| Hiện tượng | Cách xử lý |
+|---|---|
+| `Access denied for user 'tourapp'` | Chưa chạy `01_create_database.sql`, hoặc chạy bằng tài khoản không phải `root`. |
+| `Schema-validation: missing table` / `missing column` | Chưa chạy `02_setup.sql`, hoặc CSDL từ phiên bản cũ: chạy `05_upgrade_existing_db.sql` (giữ dữ liệu) hoặc chạy lại `02_setup.sql` (làm mới). |
+| Lỗi cú pháp ở `VECTOR` khi chạy `02_setup.sql` | MariaDB cũ hơn 11.7, cần nâng cấp. |
+| Tiếng Việt trong dữ liệu bị lỗi font | Lúc **Load SQL file** chưa chọn Encoding **UTF-8**. Chạy lại `02_setup.sql` với UTF-8. |
+| Lỗi biên dịch kiểu `cannot find symbol getXxx()` | Chưa bật **Enable annotation processing** (Lombok), xem bước 3 mục 4. |
+| `Port 8081 was already in use` | Đang có một bản ứng dụng khác chạy: tắt nó (nút ■ ở cửa sổ Run) hoặc đặt biến `PORT`. |
+
+<details>
+<summary>Chạy bằng dòng lệnh (không dùng IntelliJ / HeidiSQL)</summary>
+
+```bash
+mariadb -uroot -p --default-character-set=utf8mb4 < database/01_create_database.sql
+mariadb -utourapp -p --default-character-set=utf8mb4 < database/02_setup.sql
+./mvnw spring-boot:run
+```
+
+Trên PowerShell, nạp file SQL bằng `Get-Content database\02_setup.sql -Encoding UTF8 | mariadb -utourapp -p --default-character-set=utf8mb4`.
+</details>
+
+## Chạy kiểm thử
+
+Kiểm thử **không cần MariaDB và không cần khoá API**: chạy trên H2 (chế độ MariaDB) và một máy chủ Gemini giả.
+
+- Trong IntelliJ: nhấp phải thư mục `src/test/java` → **Run 'All Tests'**.
+- Hoặc dòng lệnh: `./mvnw test`
+
+Bộ kiểm thử gồm 126 ca: tách giá từ câu hỏi, lập chỉ mục và tìm vector, vòng gọi công cụ của chatbot, gợi ý, theo dõi hành vi, gom khách, đặt cọc, ngôn ngữ thư điện tử, và kiểm thử toàn ứng dụng khi bật / tắt AI.
+
+## Kiến trúc và cấu trúc thư mục
 
 ```
 HTTP -> Controller (web / admin / api) -> Service -> Repository (Spring Data JPA) -> MariaDB
-                                           |-> ai/ (embedding, vector store, chat, tools)
-                                           |-> events: email after commit, vector re-index on tour change
+                                           |-> ai/ (embedding, kho vector, chat, công cụ)
+                                           |-> sự kiện: gửi thư sau commit, lập chỉ mục lại khi tour đổi, đẩy SSE khi số chỗ đổi
 ```
 
-- Controllers handle HTML (Thymeleaf), form posts (always redirect-after-post) and a REST layer under `/api` for AJAX. Business rules live in the service layer, in Java; the database only enforces keys.
-- Role-based access with Spring Security (`USER`, `ADMIN`); `/admin/**` and `/api/admin/**` require `ADMIN`, checkout and account pages require login.
-- **Order state machine** (`entity/BookingStatus.java`): `PENDING -> CONFIRMED | CANCELLED`, `CONFIRMED -> COMPLETED | CANCELLED`; `COMPLETED` and `CANCELLED` are final. Every change is recorded in `booking_status_history`.
-- **Pessimistic locking**: departures (`TourDepartureRepository.findByIdForUpdate`), orders (`BookingRepository.findByCodeForUpdate`) and promotions (`PromotionRepository.findByIdForUpdate`) are loaded with `PESSIMISTIC_WRITE` (`SELECT ... FOR UPDATE`) while seats are reserved, statuses change or coupons are consumed, so concurrent requests cannot overbook a departure or double-spend a coupon.
-- **Refunds and cancellation**: customers can cancel themselves only far enough ahead of departure; refund percentage is 100% beyond the full-refund window, otherwise a configured partial percentage (`app.booking.*` in `application.properties`).
-- **Auto-cancellation**: a scheduled job runs every 15 minutes and cancels `PENDING` orders older than 24 hours that have no paid payment.
-- Departures stop being bookable a configurable number of days before departure (`app.booking.cutoff-days`).
-- Enums are stored through dedicated `AttributeConverter`s (no `CHECK` constraints); emails are sent after commit through an `EmailService` with a console implementation (default) and an SMTP implementation.
-
-## Run locally
-
-Prerequisites: JDK 21+, MariaDB 11.x or newer, and (optionally) a free Gemini API key from Google AI Studio.
-
-1. **Create the database** (two scripts, from the project root):
-   ```bash
-   mariadb -uroot -p < database/01_create_database.sql                                   # admin user: creates TourBookingDB + the tourapp user
-   mariadb -utourapp -p --default-character-set=utf8mb4 < database/02_setup.sql          # drops old tables, creates the 18 tables, loads sample data
-   ```
-   On Windows PowerShell use `Get-Content database\02_setup.sql -Encoding UTF8 | mariadb -utourapp -p --default-character-set=utf8mb4`, or open the files in HeidiSQL and run them. `02_setup.sql` can be re-run at any time to reset the data. Optional: `03_demo.sql` loads the demo orders for the guaranteed-departure and deposit features (re-run it right before a demo), `04_sample_queries.sql` holds read-only queries for the report.
-2. **Set the database password.** The `tourapp` user and its password are defined in `database/01_create_database.sql` and read in `src/main/resources/application.properties`. Choose your own password in both places, or override it at run time without editing files:
-   ```bash
-   export DB_URL="jdbc:mariadb://localhost:3306/TourBookingDB"      # default
-   export SPRING_DATASOURCE_USERNAME="tourapp"
-   export SPRING_DATASOURCE_PASSWORD="<your-database-password>"
-   ```
-3. **(Optional) enable AI.**
-   ```bash
-   export GEMINI_API_KEY="<your-gemini-api-key>"   # empty or missing = AI disabled
-   export AI_CHAT_MODEL="gemini-3.5-flash-lite"         # optional override
-   ```
-   Other optional variables: `AI_ENABLED`, `AI_EMBEDDING_MODEL`, `AI_VECTOR_STORE_PATH`, `AI_SIMILARITY_THRESHOLD`, and `AI_CHAT_PROVIDER=openai` with `AI_BASE_URL`, `AI_CHAT_PATH`, `AI_EMBEDDINGS_PATH` to use an OpenAI-compatible server instead.
-4. **(Optional) real emails.** The default `app.mail.mode=console` only logs emails. For SMTP set `app.mail.mode=smtp` plus `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM`.
-5. **Start the app.**
-   ```bash
-   ./mvnw spring-boot:run
-   ```
-   Open http://localhost:8081 (change with `PORT`). The demo admin account is `admin@tourbooking.vn`; demo passwords are defined in `config/DataSeeder.java` and are for local use only.
-
-If you have a database from an earlier version and want to keep its data, run `database/05_upgrade_existing_db.sql` (idempotent) instead of `02_setup.sql`.
-
-## Tests
-
-```bash
-./mvnw test
-```
-
-The 123 automated tests need no MariaDB and no API key: they run on in-memory H2 in MariaDB mode, and the AI tests use a fake Gemini server that also enforces the `thought_signature` rule. They cover the price-hint parser, embedding throttling, vector indexing and search, chat service and tool loop, recommendations, behaviour tracking and statistics, the rate limiter, and full-application smoke tests with AI enabled and disabled.
-
-## Project structure
+- Mọi quy tắc nghiệp vụ nằm ở tầng service bằng Java; CSDL chỉ có khoá chính / khoá ngoại (không CHECK, Function, Stored Procedure, Trigger).
+- Phân quyền bằng Spring Security (`CUSTOMER`, `ADMIN`); `/admin/**` chỉ dành cho quản trị viên, thanh toán và trang tài khoản cần đăng nhập.
+- **Trạng thái đơn**: `PENDING → CONFIRMED | CANCELLED`, `CONFIRMED → COMPLETED | CANCELLED`; mọi lần đổi được ghi vào `booking_status_history`.
+- **Khoá bi quan** (`SELECT ... FOR UPDATE`) trên lịch khởi hành, đơn và mã khuyến mãi khi giữ chỗ, đổi trạng thái hay dùng mã, nên hai yêu cầu đồng thời không thể bán quá số chỗ hay dùng trùng mã.
+- **Bộ hẹn giờ** (mỗi 15 phút): huỷ đơn chờ thanh toán quá 24 giờ, chốt / huỷ lịch gom khách tới hạn, nhắc và huỷ đơn quá hạn trả phần còn lại. Mỗi đơn chỉ được nhắc tối đa 2 lần.
+- Enum lưu qua `AttributeConverter` riêng (không sinh ràng buộc CHECK); thư điện tử luôn bằng tiếng Việt, gửi sau khi giao dịch commit.
 
 ```
-database/                 MariaDB scripts: 01 create DB + user, 02 setup (schema + data), 03 demo data, 04 sample queries, 05 upgrade an old DB
+database/                 Script MariaDB: 01 tạo CSDL + tài khoản, 02 dựng mới (cấu trúc + dữ liệu), 03 dữ liệu demo,
+                          04 truy vấn minh hoạ, 05 nâng cấp CSDL cũ
 src/main/java/vn/edu/iuh/fit/tourbooking/
-  ai/                     Embeddings, vector store, semantic search, chat service, chatbot tools
-  config/                 Security, i18n, AI wiring, properties, demo data seeder
-  controller/             web/ (customers), admin/ (back office), api/ (REST + AJAX)
-  dto/                    Forms and view DTOs
-  entity/                 JPA entities, enums, attribute converters
-  exception/              Business-rule and API/global exception handling
-  mapper/                 Entity -> DTO mapping
-  repository/             Spring Data repositories and specifications
-  security/               UserDetails, login handler, API error handlers
-  service/                Business logic (bookings, payments, promotions, stats, tracking, email)
-  session/                Session-scoped cart
-  util/ validation/       Helpers, rate limiter, custom validators
-src/main/resources/       application.properties, i18n bundles (vi/en), Thymeleaf templates, static assets
-src/test/                 JUnit tests, fake Gemini server, H2 test profile
+  ai/                     Embedding, kho vector, tìm kiếm ngữ nghĩa, dịch vụ chat, công cụ của chatbot
+  config/                 Bảo mật, đa ngôn ngữ, cấu hình AI, thuộc tính ứng dụng, dữ liệu mẫu
+  controller/             web/ (khách), admin/ (quản trị), api/ (REST, AJAX, SSE)
+  dto/                    Form và DTO hiển thị
+  entity/                 Thực thể JPA, enum, bộ chuyển đổi
+  event/                  Sự kiện nội bộ (thư, lập chỉ mục, số chỗ thay đổi)
+  exception/              Ngoại lệ nghiệp vụ và xử lý lỗi chung
+  mapper/                 Chuyển thực thể sang DTO
+  repository/             Spring Data repository
+  security/               UserDetails, xử lý đăng nhập
+  service/                Nghiệp vụ: đặt tour, thanh toán, gom khách, khuyến mãi, thống kê, thư, bộ hẹn giờ
+  session/                Giỏ hàng theo phiên
+  util/ validation/       Tiện ích, giới hạn tần suất, kiểm tra dữ liệu tự viết
+src/main/resources/       application.properties, câu chữ vi / en, template Thymeleaf, CSS / JS / ảnh
+src/test/                 Kiểm thử JUnit, máy chủ Gemini giả, cấu hình H2
 ```
