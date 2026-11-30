@@ -67,7 +67,7 @@ class DepositPagesTest {
     }
 
     private CustomUserDetails an() {
-        return new CustomUserDetails(users.findByEmail("an.nguyen@gmail.com").orElseThrow());
+        return new CustomUserDetails(users.findByEmail("khanglehoang2602@gmail.com").orElseThrow());
     }
 
     private CustomUserDetails admin() {
@@ -90,7 +90,7 @@ class DepositPagesTest {
         p.setFullName("Người lớn 0");
         group.getAdults().add(p);
         form.getPassengerGroups().add(group);
-        return bookingService.placeOrder(users.findByEmail("an.nguyen@gmail.com").orElseThrow().getId(), form, cart);
+        return bookingService.placeOrder(users.findByEmail("khanglehoang2602@gmail.com").orElseThrow().getId(), form, cart);
     }
 
     private void markPaid(Booking b, PaymentKind kind) {
@@ -153,7 +153,7 @@ class DepositPagesTest {
         assertThat(detail).contains("balance-callout").contains("pay-progress").contains("role=\"progressbar\"")
                 .contains("864.567");
 
-        bookingService.cancelBySelf(b.getCode(), users.findByEmail("an.nguyen@gmail.com").orElseThrow().getId());
+        bookingService.cancelBySelf(b.getCode(), users.findByEmail("khanglehoang2602@gmail.com").orElseThrow().getId());
         String cancelled = body(get("/account/bookings/{code}", b.getCode()).with(user(an())));
         assertThat(cancelled).doesNotContain("balance-callout").contains("pay-progress");
     }

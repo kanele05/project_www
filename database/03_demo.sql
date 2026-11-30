@@ -56,7 +56,7 @@ SELECT 'TBDEMOUF1', u.id, NOW() - INTERVAL 2 HOUR, u.full_name, u.email, u.phone
        u.address, 2 * d.price_adult, NULL, 0, 'CONFIRMED',
        NULL, 'BANK_TRANSFER', NOW(), NOW()
   FROM users u JOIN tour_departures d ON d.id = @lich_thieu
- WHERE u.email = 'an.nguyen@gmail.com';
+ WHERE u.email = 'khanglehoang2602@gmail.com';
 
 -- Đơn TBDEMOUF2: Bình, 1 người lớn, PENDING, chờ thanh toán.
 INSERT INTO bookings (code, user_id, booking_date, customer_name, customer_email, customer_phone,
@@ -213,7 +213,7 @@ SELECT 'TBDEMODP1', u.id, NOW(), u.full_name, u.email, u.phone,
        u.address, 2 * d.price_adult, NULL, 0, 'CONFIRMED',
        NULL, 'BANK_TRANSFER', 30, NOW(), NOW()
   FROM users u JOIN tour_departures d ON d.id = @lich_a
- WHERE u.email = 'an.nguyen@gmail.com';
+ WHERE u.email = 'khanglehoang2602@gmail.com';
 
 -- Bước 3b: đơn B TBDEMODP2 (Bình, 2 người lớn, CONFIRMED, đặt cọc 30%).
 INSERT INTO bookings (code, user_id, booking_date, customer_name, customer_email, customer_phone,

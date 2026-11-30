@@ -128,7 +128,7 @@ class AiEnabledSmokeTest {
                 .contentType(MediaType.APPLICATION_JSON).content("{\"type\":\"VIEW\",\"tourId\":1}")).andExpect(status().is4xxClientError());
 
         // userId KHÔNG lấy từ client: gửi userId giả, đăng nhập là người khác.
-        User an = users.findByEmail("an.nguyen@gmail.com").orElseThrow();
+        User an = users.findByEmail("khanglehoang2602@gmail.com").orElseThrow();
         mvc.perform(post("/api/tracking").with(csrf()).with(user(new CustomUserDetails(an))).header("User-Agent", BROWSER)
                 .contentType(MediaType.APPLICATION_JSON).content("{\"type\":\"VIEW\",\"tourId\":2,\"userId\":999}"))
                 .andExpect(status().isAccepted());

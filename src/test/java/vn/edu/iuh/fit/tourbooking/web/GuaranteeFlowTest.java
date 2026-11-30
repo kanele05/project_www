@@ -146,7 +146,7 @@ class GuaranteeFlowTest {
     void reaching_the_threshold_guarantees_the_departure_and_keeps_it_after_a_cancellation() {
         TourDeparture d = newDeparture(10, 3);
 
-        Booking first = order("an.nguyen@gmail.com", d, 2, 0);
+        Booking first = order("khanglehoang2602@gmail.com", d, 2, 0);
         assertThat(reload(d.getId()).getGuaranteeStatus()).isEqualTo(GuaranteeStatus.GATHERING);
         assertThat(reload(d.getId()).getBookedSeats()).isEqualTo(2);
 
@@ -169,7 +169,7 @@ class GuaranteeFlowTest {
     @Test
     void past_the_deadline_with_too_few_guests_cancels_and_refunds_and_a_second_run_is_harmless() {
         TourDeparture d = newDeparture(3L, 10, 5);
-        Booking paid = order("an.nguyen@gmail.com", d, 2, 0);
+        Booking paid = order("khanglehoang2602@gmail.com", d, 2, 0);
         pay(paid);
         Booking unpaid = order("binh.tran@gmail.com", d, 1, 0);
         BigDecimal paidAmount = bookings.findByCode(paid.getCode()).orElseThrow().getTotalAmount();
@@ -245,7 +245,7 @@ class GuaranteeFlowTest {
 
         // Bộ hẹn giờ thật có thể đã kịp đóng lịch này (UNDERFILLED) - vẫn là bị chặn, chỉ khác câu báo.
         List<String> blocked = List.of("error.guarantee.deadlinePassed", "error.guarantee.underfilled");
-        assertThatThrownBy(() -> order("an.nguyen@gmail.com", d, 1, 0))
+        assertThatThrownBy(() -> order("khanglehoang2602@gmail.com", d, 1, 0))
                 .isInstanceOfSatisfying(BusinessRuleException.class,
                         e -> assertThat(blocked).contains(e.getMessageKey()));
         assertThatThrownBy(() -> cartService.addByDeparture(new MockHttpSession(), d.getId(), 1, 0))
@@ -278,7 +278,7 @@ class GuaranteeFlowTest {
         Cart mixed = new Cart();
         mixed.addOrMerge(new CartItem(reload(gathering.getId()), 1, 0));
         mixed.addOrMerge(new CartItem(reload(plain.getId()), 1, 0));
-        Long userId = customer("an.nguyen@gmail.com").getId();
+        Long userId = customer("khanglehoang2602@gmail.com").getId();
         assertThatThrownBy(() -> bookingService.placeOrder(userId, formFor(mixed), mixed))
                 .isInstanceOfSatisfying(BusinessRuleException.class,
                         e -> assertThat(e.getMessageKey()).isEqualTo("error.guarantee.cartMixed.order"));
@@ -289,7 +289,7 @@ class GuaranteeFlowTest {
     @Test
     void admin_threshold_rules_lock_once_settled_and_lowering_to_the_booked_count_guarantees_at_once() {
         TourDeparture d = newDeparture(10, 5);
-        order("an.nguyen@gmail.com", d, 2, 0);
+        order("khanglehoang2602@gmail.com", d, 2, 0);
 
         DepartureForm form = DepartureForm.from(reload(d.getId()));
         form.setMinParticipants(11);
@@ -329,7 +329,7 @@ class GuaranteeFlowTest {
     @Test
     void public_json_endpoint_and_admin_pages_expose_the_gathering_progress() throws Exception {
         TourDeparture d = newDeparture(10, 4);
-        order("an.nguyen@gmail.com", d, 3, 0);
+        order("khanglehoang2602@gmail.com", d, 3, 0);
 
         mvc.perform(get("/api/departures/{id}/guarantee", d.getId()))
                 .andExpect(status().isOk())

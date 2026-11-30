@@ -150,7 +150,7 @@ class DepositFlowTest {
     private Booking order(TourDeparture d, int adults, String plan, boolean agree) {
         Cart cart = new Cart();
         cart.addOrMerge(new CartItem(reload(d.getId()), adults, 0));
-        return bookingService.placeOrder(customer("an.nguyen@gmail.com").getId(), formFor(cart, plan, agree), cart);
+        return bookingService.placeOrder(customer("khanglehoang2602@gmail.com").getId(), formFor(cart, plan, agree), cart);
     }
 
     private Booking deposit(TourDeparture d, int adults) {
@@ -338,7 +338,7 @@ class DepositFlowTest {
         BigDecimal paidG = of(g, PaymentKind.DEPOSIT).getAmount();
         moveDeparture(gathering.getId(), 6);
 
-        bookingService.cancelBySelf(g.getCode(), customer("an.nguyen@gmail.com").getId());
+        bookingService.cancelBySelf(g.getCode(), customer("khanglehoang2602@gmail.com").getId());
         Payment refundG = of(g, PaymentKind.REFUND);
         assertThat(refundG.getAmount()).isEqualByComparingTo(paidG);
         assertThat(refundG.getStatus()).isEqualTo(PaymentStatus.REFUNDED);
@@ -351,7 +351,7 @@ class DepositFlowTest {
         markPaid(p, PaymentKind.DEPOSIT);
         BigDecimal paidP = of(p, PaymentKind.DEPOSIT).getAmount();
         moveDeparture(plain.getId(), 6);
-        bookingService.cancelBySelf(p.getCode(), customer("an.nguyen@gmail.com").getId());
+        bookingService.cancelBySelf(p.getCode(), customer("khanglehoang2602@gmail.com").getId());
         assertThat(of(p, PaymentKind.REFUND).getAmount()).isEqualByComparingTo(paidP.divide(BigDecimal.valueOf(2)));
     }
 
@@ -458,7 +458,7 @@ class DepositFlowTest {
         TourDeparture d = farDeparture(null, "1234567");
         MockHttpSession session = new MockHttpSession();
         cartService.addByDeparture(session, d.getId(), 1, 0);
-        User an = customer("an.nguyen@gmail.com");
+        User an = customer("khanglehoang2602@gmail.com");
 
         mvc.perform(get("/checkout").session(session).with(user(new CustomUserDetails(an))))
                 .andExpect(status().isOk())

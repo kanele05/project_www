@@ -405,7 +405,7 @@ VALUES
  (1, 'Quản trị hệ thống', 'admin@tourbooking.vn',
      '$2a$10$XuHU4Pp6gFEL9A4GqPa2MO2pZwy9lxeFZYmmocoamnVUIayjOf0cG',
      '0909000001', '12 Nguyễn Văn Bảo, Gò Vấp, TP. Hồ Chí Minh', 'ADMIN',    1, NOW(6), NOW(6)),
- (2, 'Nguyễn Văn An',     'an.nguyen@gmail.com',
+ (2, 'Nguyễn Văn An',     'khanglehoang2602@gmail.com',
      '$2a$10$XuHU4Pp6gFEL9A4GqPa2MO2pZwy9lxeFZYmmocoamnVUIayjOf0cG',
      '0912345678', '25 Lê Lợi, Quận 1, TP. Hồ Chí Minh',         'CUSTOMER', 1, NOW(6), NOW(6)),
  (3, 'Trần Thị Bình',     'binh.tran@gmail.com',

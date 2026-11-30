@@ -76,7 +76,7 @@ public class DataSeeder implements CommandLineRunner {
         log.info("Đổ dữ liệu mẫu xong: {} người dùng, {} danh mục, {} tour, {} lịch khởi hành, {} đơn.",
                 userRepository.count(), categoryRepository.count(), tourRepository.count(),
                 departureRepository.count(), bookingRepository.count());
-        log.info("Tài khoản thử nghiệm - quản trị: admin@tourbooking.vn / {} ; khách: an.nguyen@gmail.com / {}",
+        log.info("Tài khoản thử nghiệm - quản trị: admin@tourbooking.vn / {} ; khách: khanglehoang2602@gmail.com / {}",
                 DEMO_PASSWORD, DEMO_PASSWORD);
     }
 
@@ -87,7 +87,7 @@ public class DataSeeder implements CommandLineRunner {
         admin.setPhone("0909000001");
         admin.setAddress("12 Nguyễn Văn Bảo, Gò Vấp, TP. Hồ Chí Minh");
 
-        User an = new User("Nguyễn Văn An", "an.nguyen@gmail.com", hashed, Role.CUSTOMER);
+        User an = new User("Nguyễn Văn An", "khanglehoang2602@gmail.com", hashed, Role.CUSTOMER);
         an.setPhone("0912345678");
         an.setAddress("25 Lê Lợi, Quận 1, TP. Hồ Chí Minh");
 
