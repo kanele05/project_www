@@ -1,7 +1,6 @@
 package vn.edu.iuh.fit.tourbooking.service.impl;
 
 import lombok.RequiredArgsConstructor;
-import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.stereotype.Component;
 import org.thymeleaf.context.Context;
 import org.thymeleaf.spring6.SpringTemplateEngine;
@@ -35,11 +34,11 @@ public class BookingEmailRenderer {
     }
 
     public String subject(Booking booking) {
-        return messages.get("email.booking.subject", booking.getCode());
+        return messages.email("email.booking.subject", booking.getCode());
     }
 
     public String htmlBody(Booking booking) {
-        Context context = new Context(LocaleContextHolder.getLocale());
+        Context context = new Context(MessageHelper.EMAIL_LOCALE);
         context.setVariable("booking", booking);
         context.setVariable("schedule", schedule(booking));
         return templateEngine.process("email/booking-confirmation", context);
@@ -53,7 +52,7 @@ public class BookingEmailRenderer {
                 .append(" <").append(booking.getCustomerEmail()).append(">\n");
         sb.append("Điện thoại  : ").append(booking.getCustomerPhone()).append('\n');
 
-        sb.append("Trạng thái  : ").append(messages.get(booking.getStatus().getMessageKey())).append('\n');
+        sb.append("Trạng thái  : ").append(messages.email(booking.getStatus().getMessageKey())).append('\n');
         booking.getDetails().forEach(d ->
                 sb.append("  - ").append(d.getTourNameSnapshot())
                         .append(" | khởi hành ").append(d.getDeparture().getDepartureDate())

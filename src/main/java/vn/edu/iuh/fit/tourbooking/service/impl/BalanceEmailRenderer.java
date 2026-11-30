@@ -1,7 +1,6 @@
 package vn.edu.iuh.fit.tourbooking.service.impl;
 
 import lombok.RequiredArgsConstructor;
-import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.stereotype.Component;
 import org.thymeleaf.context.Context;
 import org.thymeleaf.spring6.SpringTemplateEngine;
@@ -22,7 +21,7 @@ public class BalanceEmailRenderer {
     private final MessageHelper messages;
 
     public String reminderSubject(Booking booking) {
-        return messages.get("email.balanceReminder.subject", booking.getCode());
+        return messages.email("email.balanceReminder.subject", booking.getCode());
     }
 
     public String reminderHtml(Booking booking, BalanceNotice notice) {
@@ -36,7 +35,7 @@ public class BalanceEmailRenderer {
     }
 
     public String overdueSubject(Booking booking) {
-        return messages.get("email.balanceOverdue.subject", booking.getCode());
+        return messages.email("email.balanceOverdue.subject", booking.getCode());
     }
 
     public String overdueHtml(Booking booking, BalanceNotice notice) {
@@ -50,7 +49,7 @@ public class BalanceEmailRenderer {
     }
 
     private String render(String template, Booking booking, BalanceNotice notice) {
-        Context context = new Context(LocaleContextHolder.getLocale());
+        Context context = new Context(MessageHelper.EMAIL_LOCALE);
         context.setVariable("booking", booking);
         context.setVariable("notice", notice);
         return templateEngine.process(template, context);

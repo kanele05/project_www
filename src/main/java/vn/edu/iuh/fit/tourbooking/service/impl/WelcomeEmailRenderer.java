@@ -1,7 +1,6 @@
 package vn.edu.iuh.fit.tourbooking.service.impl;
 
 import lombok.RequiredArgsConstructor;
-import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.stereotype.Component;
 import org.thymeleaf.context.Context;
 import org.thymeleaf.spring6.SpringTemplateEngine;
@@ -16,11 +15,11 @@ public class WelcomeEmailRenderer {
     private final MessageHelper messages;
 
     public String subject() {
-        return messages.get("email.welcome.subject");
+        return messages.email("email.welcome.subject");
     }
 
     public String htmlBody(String fullName, String email) {
-        Context context = new Context(LocaleContextHolder.getLocale());
+        Context context = new Context(MessageHelper.EMAIL_LOCALE);
         context.setVariable("fullName", fullName);
         context.setVariable("email", email);
         return templateEngine.process("email/welcome", context);

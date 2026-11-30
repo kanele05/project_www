@@ -1,7 +1,6 @@
 package vn.edu.iuh.fit.tourbooking.service.impl;
 
 import lombok.RequiredArgsConstructor;
-import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.stereotype.Component;
 import org.thymeleaf.context.Context;
 import org.thymeleaf.spring6.SpringTemplateEngine;
@@ -26,12 +25,12 @@ public class GuaranteeEmailRenderer {
     private final PaymentService paymentService;
 
     public String guaranteedSubject(Booking booking, TourDeparture departure) {
-        return messages.get("email.guaranteed.subject", departure.getTour().getName(),
+        return messages.email("email.guaranteed.subject", departure.getTour().getName(),
                 departure.getDepartureDate().format(DATE_FORMAT));
     }
 
     public String guaranteedHtml(Booking booking, TourDeparture departure) {
-        Context context = new Context(LocaleContextHolder.getLocale());
+        Context context = new Context(MessageHelper.EMAIL_LOCALE);
         context.setVariable("booking", booking);
         context.setVariable("departure", departure);
         context.setVariable("balance", paymentService.reminderNoticeOf(booking.getId()));
@@ -48,11 +47,11 @@ public class GuaranteeEmailRenderer {
     }
 
     public String underfilledSubject(Booking booking, TourDeparture departure) {
-        return messages.get("email.underfilled.subject", booking.getCode());
+        return messages.email("email.underfilled.subject", booking.getCode());
     }
 
     public String underfilledHtml(Booking booking, TourDeparture departure, List<TourDeparture> alternatives) {
-        Context context = new Context(LocaleContextHolder.getLocale());
+        Context context = new Context(MessageHelper.EMAIL_LOCALE);
         context.setVariable("booking", booking);
         context.setVariable("departure", departure);
         context.setVariable("alternatives", alternatives);
