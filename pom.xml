@@ -29,6 +29,7 @@
         <webjars-locator.version>1.0.1</webjars-locator.version>
 
         <spring-ai.version>1.1.8</spring-ai.version>
+        <springdoc.version>2.10.1</springdoc.version>
     </properties>
 
     <dependencyManagement>
@@ -103,6 +104,13 @@
         <dependency>
             <groupId>org.springframework.ai</groupId>
             <artifactId>spring-ai-advisors-vector-store</artifactId>
+        </dependency>
+
+        <!-- Tài liệu OpenAPI 3 + Swagger UI cho các endpoint REST /api/** -->
+        <dependency>
+            <groupId>org.springdoc</groupId>
+            <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+            <version>${springdoc.version}</version>
         </dependency>
 
         <dependency>

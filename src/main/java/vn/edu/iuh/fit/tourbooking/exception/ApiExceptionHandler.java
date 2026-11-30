@@ -8,6 +8,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
@@ -70,6 +71,14 @@ public class ApiExceptionHandler {
                                                        HttpServletRequest request) {
         return build(HttpStatus.BAD_REQUEST, "error.api.badParameter",
                 messages.get("error.api.badParameter", e.getName()), request);
+    }
+
+    // Thiếu tham số bắt buộc trên URL (vd. ?email=) là lỗi của người gọi: trả 400, không để rơi xuống nhánh 500.
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    public ResponseEntity<ApiError> handleMissingParameter(MissingServletRequestParameterException e,
+                                                           HttpServletRequest request) {
+        return build(HttpStatus.BAD_REQUEST, "error.api.missingParameter",
+                messages.get("error.api.missingParameter", e.getParameterName()), request);
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)

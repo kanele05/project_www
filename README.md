@@ -12,6 +12,7 @@ Website đặt tour song ngữ (Việt / Anh) xây dựng bằng Spring Boot, Th
 - [Cấu hình tuỳ chọn (biến môi trường)](#cấu-hình-tuỳ-chọn-biến-môi-trường)
 - [Sự cố thường gặp](#sự-cố-thường-gặp)
 - [Chạy kiểm thử](#chạy-kiểm-thử)
+- [Tài liệu API (Swagger) và Postman](#tài-liệu-api-swagger-và-postman)
 - [Kiến trúc và cấu trúc thư mục](#kiến-trúc-và-cấu-trúc-thư-mục)
 
 ## Tính năng
@@ -51,6 +52,7 @@ Website đặt tour song ngữ (Việt / Anh) xây dựng bằng Spring Boot, Th
 | Cơ sở dữ liệu | MariaDB **11.7 trở lên** (nhóm dùng 12.2); Hibernate `ddl-auto=validate` |
 | Build | Maven (có sẵn Maven Wrapper), Lombok |
 | Kiểm thử | JUnit 5, Spring Boot Test, H2 chế độ MariaDB |
+| Tài liệu API | springdoc-openapi 2.10 (OpenAPI 3, Swagger UI), Postman collection |
 
 ## Cài đặt và chạy (IntelliJ IDEA + HeidiSQL)
 
@@ -161,7 +163,27 @@ Kiểm thử **không cần MariaDB và không cần khoá API**: chạy trên H
 - Trong IntelliJ: nhấp phải thư mục `src/test/java` → **Run 'All Tests'**.
 - Hoặc dòng lệnh: `./mvnw test`
 
-Bộ kiểm thử gồm 126 ca: tách giá từ câu hỏi, lập chỉ mục và tìm vector, vòng gọi công cụ của chatbot, gợi ý, theo dõi hành vi, gom khách, đặt cọc, ngôn ngữ thư điện tử, và kiểm thử toàn ứng dụng khi bật / tắt AI.
+Bộ kiểm thử gồm 129 ca: tách giá từ câu hỏi, lập chỉ mục và tìm vector, vòng gọi công cụ của chatbot, gợi ý, theo dõi hành vi, gom khách, đặt cọc, ngôn ngữ thư điện tử, và kiểm thử toàn ứng dụng khi bật / tắt AI.
+
+## Tài liệu API (Swagger) và Postman
+
+Các endpoint REST `/api/**` (giỏ hàng, tìm tour, gom khách, khuyến mãi, chat, thống kê và xoá trong khu quản trị) được mô tả bằng OpenAPI 3.
+
+**Mở Swagger UI:** chạy app rồi vào <http://localhost:8081/swagger-ui.html> (đặc tả JSON ở <http://localhost:8081/v3/api-docs>). Trang này công khai, chỉ liệt kê các endpoint `/api/**`. Muốn bấm **Try it out** cho API cần quyền: đăng nhập ở `/login` trong cùng trình duyệt; với POST / PUT / DELETE, bấm **Authorize** và dán mã CSRF vào ô `X-CSRF-TOKEN` (lấy ở thẻ `<meta name="_csrf">` của trang bất kỳ, xem bằng Ctrl+U).
+
+**Chạy bộ kiểm thử Postman** (thư mục `postman/`, 97 request, mỗi endpoint có ca thành công và ca lỗi 400 / 401 / 403 / 404 / 409, request nào cũng có test kiểm mã trạng thái):
+
+1. Mở Postman → **Import** → chọn cả hai file `postman/TourBooking.postman_collection.json` và `postman/TourBooking.local.postman_environment.json`.
+2. Góc trên bên phải chọn environment **TourBooking - local** (`baseUrl = http://localhost:8081`; app chạy cổng khác thì sửa ở đây).
+3. Nhấp phải collection **TourBooking REST API** → **Run collection** → **Run**. Phải chạy cả collection theo thứ tự, vì các request dùng chung cookie đăng nhập và các biến `csrfToken`, `tourId`, `departureId`.
+
+Hoặc chạy bằng dòng lệnh với Newman (cần Node.js):
+
+```bash
+npx newman run postman/TourBooking.postman_collection.json -e postman/TourBooking.local.postman_environment.json
+```
+
+Collection cần app đang chạy với dữ liệu mẫu (`database/02_setup.sql`). Ca xoá thành công chỉ xoá bản ghi **tạm** do chính collection vừa tạo, nên chạy trên CSDL demo không mất dữ liệu. Ca "Hỏi trợ lý" chấp nhận 200 (có `GEMINI_API_KEY`) hoặc 503 (AI tắt).
 
 ## Kiến trúc và cấu trúc thư mục
 
@@ -179,6 +201,7 @@ HTTP -> Controller (web / admin / api) -> Service -> Repository (Spring Data JPA
 - Enum lưu qua `AttributeConverter` riêng (không sinh ràng buộc CHECK); thư điện tử luôn bằng tiếng Việt, gửi sau khi giao dịch commit.
 
 ```
+postman/                  Postman collection + environment kiểm thử các API /api/**
 database/                 Script MariaDB: 01 tạo CSDL + tài khoản, 02 dựng mới (cấu trúc + dữ liệu), 03 dữ liệu demo,
                           04 truy vấn minh hoạ, 05 nâng cấp CSDL cũ
 src/main/java/vn/edu/iuh/fit/tourbooking/

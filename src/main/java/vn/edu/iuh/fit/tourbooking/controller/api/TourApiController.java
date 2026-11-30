@@ -1,6 +1,10 @@
 package vn.edu.iuh.fit.tourbooking.controller.api;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -20,6 +24,7 @@ import vn.edu.iuh.fit.tourbooking.service.TourService;
 import java.util.List;
 
 @RestController
+@Tag(name = "Tour", description = "Tìm kiếm và xem chi tiết tour (công khai).")
 @RequestMapping("/api/tours")
 @RequiredArgsConstructor
 // REST: chi tiết tour và danh sách lịch khởi hành - phục vụ ô chọn ngày bằng AJAX ở trang chi tiết tour.
@@ -30,13 +35,19 @@ public class TourApiController {
     private final DepartureMapper departureMapper;
     private final SemanticSearchService semanticSearchService;
 
+    @Operation(summary = "Tìm kiếm tour có phân trang")
+    @ApiResponse(responseCode = "200", description = "Thành công")
+    @ApiResponse(responseCode = "400", description = "Tham số sai kiểu (vd. page, minPrice không phải số)")
     @GetMapping
-    public PageResponse<TourSummaryDto> list(@ModelAttribute TourSearchForm form,
+    public PageResponse<TourSummaryDto> list(@ParameterObject @ModelAttribute TourSearchForm form,
                                              @RequestParam(defaultValue = "0") int page,
                                              @RequestParam(defaultValue = "9") int size) {
         return PageResponse.of(tourService.search(form, page, size), tourMapper::toSummary);
     }
 
+    @Operation(summary = "Gợi ý tour khi gõ từ khoá")
+    @ApiResponse(responseCode = "200", description = "Thành công")
+    @ApiResponse(responseCode = "400", description = "limit không phải số")
     @GetMapping("/suggest")
     public List<TourSummaryDto> suggest(@RequestParam(name = "q", required = false) String keyword,
                                         @RequestParam(defaultValue = "6") int limit) {
@@ -48,6 +59,9 @@ public class TourApiController {
     public record SemanticResponse(String mode, boolean aiAvailable, List<TourSummaryDto> tours) {
     }
 
+    @Operation(summary = "Tìm tour theo ngữ nghĩa (AI)")
+    @ApiResponse(responseCode = "200", description = "Thành công; AI tắt thì tự lùi về tìm từ khoá (mode = KEYWORD)")
+    @ApiResponse(responseCode = "400", description = "Tham số sai kiểu")
     @GetMapping("/semantic")
     public SemanticResponse semantic(@RequestParam(name = "q", required = false) String query,
                                      @RequestParam(required = false) Long categoryId,
@@ -67,11 +81,18 @@ public class TourApiController {
                 outcome.page().getContent().stream().limit(limit).map(tourMapper::toSummary).toList());
     }
 
+    @Operation(summary = "Chi tiết một tour")
+    @ApiResponse(responseCode = "200", description = "Thành công")
+    @ApiResponse(responseCode = "400", description = "id không phải số")
+    @ApiResponse(responseCode = "404", description = "Không có tour này")
     @GetMapping("/{id}")
     public TourDetailDto detail(@PathVariable Long id) {
         return tourMapper.toDetail(tourService.findDetail(id));
     }
 
+    @Operation(summary = "Các lịch khởi hành còn đặt được của tour")
+    @ApiResponse(responseCode = "200", description = "Thành công")
+    @ApiResponse(responseCode = "404", description = "Không có tour này")
     @GetMapping("/{id}/departures")
     public List<DepartureDto> departures(@PathVariable Long id) {
         tourService.requireExists(id);

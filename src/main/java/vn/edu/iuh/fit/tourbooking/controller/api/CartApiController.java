@@ -2,6 +2,9 @@ package vn.edu.iuh.fit.tourbooking.controller.api;
 
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -24,6 +27,7 @@ import vn.edu.iuh.fit.tourbooking.session.CartItem;
 import vn.edu.iuh.fit.tourbooking.util.MessageHelper;
 
 @RestController
+@Tag(name = "Giỏ hàng", description = "Giỏ hàng nằm trong phiên (session) của khách, không cần đăng nhập.")
 @RequestMapping("/api/cart")
 @RequiredArgsConstructor
 // REST AJAX cho giỏ hàng: thêm/sửa/xoá dòng, luôn thao tác trên giỏ nằm trong Session.
@@ -34,11 +38,18 @@ public class CartApiController {
     private final MessageHelper messages;
     private final TrackingService trackingService;
 
+    @Operation(summary = "Xem giỏ hàng hiện tại")
+    @ApiResponse(responseCode = "200", description = "Thành công")
     @GetMapping
     public CartDto view(HttpSession session) {
         return cartMapper.toDto(cartService.getCart(session));
     }
 
+    @Operation(summary = "Thêm tour vào giỏ", description = "Gửi departureId (một lịch cụ thể) hoặc tourId (lấy lịch gần nhất còn chỗ).")
+    @ApiResponse(responseCode = "200", description = "Đã thêm, trả giỏ mới kèm thông báo")
+    @ApiResponse(responseCode = "400", description = "Dữ liệu gửi lên không hợp lệ")
+    @ApiResponse(responseCode = "403", description = "Thiếu hoặc sai header X-CSRF-TOKEN")
+    @ApiResponse(responseCode = "409", description = "Tour/lịch không tồn tại, hết chỗ hoặc vượt số khách cho phép")
     @PostMapping("/items")
     public CartDto add(@Valid @RequestBody CartItemRequest request, HttpSession session,
                        @AuthenticationPrincipal CustomUserDetails principal) {
@@ -55,6 +66,11 @@ public class CartApiController {
                 .withMessage(messages.get("cart.added", item.getTourName()));
     }
 
+    @Operation(summary = "Sửa số khách của một dòng")
+    @ApiResponse(responseCode = "200", description = "Đã sửa; đặt cả hai số về 0 là xoá dòng")
+    @ApiResponse(responseCode = "400", description = "Dữ liệu gửi lên không hợp lệ")
+    @ApiResponse(responseCode = "403", description = "Thiếu hoặc sai header X-CSRF-TOKEN")
+    @ApiResponse(responseCode = "409", description = "Dòng không có trong giỏ hoặc số khách không hợp lệ")
     @PutMapping("/items/{departureId}")
     public CartDto update(@PathVariable Long departureId,
                           @Valid @RequestBody CartQuantityRequest request,
@@ -66,6 +82,10 @@ public class CartApiController {
                 .withMessage(messages.get(removed ? "cart.removedByZero" : "cart.updated"));
     }
 
+    @Operation(summary = "Xoá một dòng khỏi giỏ")
+    @ApiResponse(responseCode = "200", description = "Đã xoá (không có dòng đó cũng trả 200)")
+    @ApiResponse(responseCode = "400", description = "departureId không phải số")
+    @ApiResponse(responseCode = "403", description = "Thiếu hoặc sai header X-CSRF-TOKEN")
     @DeleteMapping("/items/{departureId}")
     public CartDto remove(@PathVariable Long departureId, HttpSession session) {
         cartService.remove(session, departureId);
@@ -73,6 +93,9 @@ public class CartApiController {
                 .withMessage(messages.get("cart.removed"));
     }
 
+    @Operation(summary = "Xoá hết giỏ")
+    @ApiResponse(responseCode = "200", description = "Đã xoá hết")
+    @ApiResponse(responseCode = "403", description = "Thiếu hoặc sai header X-CSRF-TOKEN")
     @DeleteMapping
     public CartDto clear(HttpSession session) {
         cartService.clear(session);

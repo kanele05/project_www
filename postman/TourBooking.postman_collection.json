@@ -1,0 +1,3884 @@
+{
+  "info": {
+    "_postman_id": "3d32982f-02ea-51f8-8ecd-d8de45c5749e",
+    "name": "TourBooking REST API",
+    "description": "Kiểm thử các endpoint REST /api/** của TourBooking: mỗi endpoint có ca thành công và ca lỗi (400 sai dữ liệu, 401 chưa đăng nhập, 403 sai quyền/thiếu CSRF, 404 không tồn tại, 409 vi phạm quy tắc nghiệp vụ).\n\nChạy theo thứ tự từ trên xuống (Collection Runner hoặc Newman) vì các request dùng chung cookie phiên và biến csrfToken/tourId/departureId. Cần app đang chạy với dữ liệu mẫu (database/02_setup.sql).\n\nTài liệu OpenAPI: {{baseUrl}}/swagger-ui.html",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "0. Chuẩn bị dữ liệu",
+      "item": [
+        {
+          "name": "Lấy mã CSRF (trang chủ)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                ""
+              ]
+            },
+            "description": "Mở trang chủ để lấy mã CSRF từ <meta name=\"_csrf\">; mọi POST/PUT/DELETE sau đó gửi header X-CSRF-TOKEN."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Mã trạng thái 200\", function () { pm.response.to.have.status(200); });",
+                  "const m = pm.response.text().match(/<meta name=\"_csrf\" content=\"([^\"]+)\"/);",
+                  "pm.test(\"Trang HTML có thẻ meta _csrf\", function () { pm.expect(m, \"không thấy <meta name=_csrf>\").to.not.be.null; });",
+                  "if (m) { pm.collectionVariables.set(\"csrfToken\", m[1]); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lấy một tour và danh mục của nó",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tours?size=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tours"
+              ],
+              "query": [
+                {
+                  "key": "size",
+                  "value": "20"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Mã trạng thái 200\", function () { pm.response.to.have.status(200); });",
+                  "const tours = pm.response.json().content;",
+                  "pm.test(\"Có ít nhất một tour\", function () { pm.expect(tours).to.be.an(\"array\").that.is.not.empty; });",
+                  "pm.collectionVariables.set(\"tourId\", tours[0].id);",
+                  "pm.collectionVariables.set(\"categoryId\", tours[0].categoryId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lấy một lịch khởi hành còn đặt được",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tours/{{tourId}}/departures",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tours",
+                "{{tourId}}",
+                "departures"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Mã trạng thái 200\", function () { pm.response.to.have.status(200); });",
+                  "const deps = pm.response.json();",
+                  "pm.test(\"Tour có lịch khởi hành còn đặt được\", function () { pm.expect(deps).to.be.an(\"array\").that.is.not.empty; });",
+                  "if (deps.length) { pm.collectionVariables.set(\"departureId\", deps[0].id); }"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "description": "Lấy mã CSRF và id của một tour/lịch có thật trong CSDL để các request sau dùng (không gõ cứng id)."
+    },
+    {
+      "name": "1. Khách vãng lai",
+      "item": [
+        {
+          "name": "Tour",
+          "item": [
+            {
+              "name": "200 - Tìm kiếm tour có phân trang",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/tours?page=0&size=5&sort=price-asc",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "tours"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "0"
+                    },
+                    {
+                      "key": "size",
+                      "value": "5"
+                    },
+                    {
+                      "key": "sort",
+                      "value": "price-asc"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 200\", function () { pm.response.to.have.status(200); });",
+                      "pm.test(\"Có mảng content và tối đa 5 tour\", function () { const b = pm.response.json(); pm.expect(b.content).to.be.an(\"array\"); pm.expect(b.content.length).to.be.at.most(5); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "400 - page không phải số",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/tours?page=abc",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "tours"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "abc"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 400\", function () { pm.response.to.have.status(400); });",
+                      "pm.test(\"JSON lỗi có code = error.api.badParameter\", function () { pm.expect(pm.response.json().code).to.eql(\"error.api.badParameter\"); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 - Gợi ý theo từ khoá",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/tours/suggest?q=da&limit=3",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "tours",
+                    "suggest"
+                  ],
+                  "query": [
+                    {
+                      "key": "q",
+                      "value": "da"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "3"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 200\", function () { pm.response.to.have.status(200); });",
+                      "pm.test(\"Trả mảng\", function () { pm.expect(pm.response.json()).to.be.an(\"array\"); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "400 - limit không phải số",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/tours/suggest?q=da&limit=nhieu",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "tours",
+                    "suggest"
+                  ],
+                  "query": [
+                    {
+                      "key": "q",
+                      "value": "da"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "nhieu"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 400\", function () { pm.response.to.have.status(400); });",
+                      "pm.test(\"JSON lỗi có code = error.api.badParameter\", function () { pm.expect(pm.response.json().code).to.eql(\"error.api.badParameter\"); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 - Tìm theo ngữ nghĩa",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/tours/semantic?q=bien dep&size=3",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "tours",
+                    "semantic"
+                  ],
+                  "query": [
+                    {
+                      "key": "q",
+                      "value": "bien dep"
+                    },
+                    {
+                      "key": "size",
+                      "value": "3"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 200\", function () { pm.response.to.have.status(200); });",
+                      "pm.test(\"Có mode, aiAvailable và tours\", function () { const b = pm.response.json(); pm.expect(b).to.have.property(\"mode\"); pm.expect(b).to.have.property(\"aiAvailable\"); pm.expect(b.tours).to.be.an(\"array\"); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "400 - maxPrice không phải số",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/tours/semantic?q=bien&maxPrice=re",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "tours",
+                    "semantic"
+                  ],
+                  "query": [
+                    {
+                      "key": "q",
+                      "value": "bien"
+                    },
+                    {
+                      "key": "maxPrice",
+                      "value": "re"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 400\", function () { pm.response.to.have.status(400); });",
+                      "pm.test(\"JSON lỗi có code = error.api.badParameter\", function () { pm.expect(pm.response.json().code).to.eql(\"error.api.badParameter\"); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 - Chi tiết tour",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/tours/{{tourId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "tours",
+                    "{{tourId}}"
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 200\", function () { pm.response.to.have.status(200); });",
+                      "pm.test(\"Đúng tour đã hỏi\", function () { pm.expect(pm.response.json().summary.id).to.eql(Number(pm.collectionVariables.get(\"tourId\"))); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "404 - Tour không tồn tại",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/tours/99999999",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "tours",
+                    "99999999"
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 404\", function () { pm.response.to.have.status(404); });",
+                      "pm.test(\"JSON lỗi có code = error.notFound\", function () { pm.expect(pm.response.json().code).to.eql(\"error.notFound\"); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "400 - id tour không phải số",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/tours/abc",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "tours",
+                    "abc"
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 400\", function () { pm.response.to.have.status(400); });",
+                      "pm.test(\"JSON lỗi có code = error.api.badParameter\", function () { pm.expect(pm.response.json().code).to.eql(\"error.api.badParameter\"); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 - Lịch khởi hành của tour",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/tours/{{tourId}}/departures",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "tours",
+                    "{{tourId}}",
+                    "departures"
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 200\", function () { pm.response.to.have.status(200); });",
+                      "pm.test(\"Trả mảng\", function () { pm.expect(pm.response.json()).to.be.an(\"array\"); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "404 - Lịch của tour không tồn tại",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/tours/99999999/departures",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "tours",
+                    "99999999",
+                    "departures"
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 404\", function () { pm.response.to.have.status(404); });",
+                      "pm.test(\"JSON lỗi có code = error.notFound\", function () { pm.expect(pm.response.json().code).to.eql(\"error.notFound\"); });"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Danh mục",
+          "item": [
+            {
+              "name": "200 - Danh sách danh mục đang bật",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/categories",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "categories"
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 200\", function () { pm.response.to.have.status(200); });",
+                      "pm.test(\"Mỗi danh mục có id và name\", function () { const b = pm.response.json(); pm.expect(b).to.be.an(\"array\").that.is.not.empty; pm.expect(b[0]).to.have.property(\"id\"); pm.expect(b[0]).to.have.property(\"name\"); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "401 - Tạo danh mục qua API khi chưa đăng nhập",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-CSRF-TOKEN",
+                    "value": "{{csrfToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/categories",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "categories"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Thử\"\n}"
+                },
+                "description": "/api/categories chỉ cho GET công khai; phương thức khác rơi vào luật 'phải đăng nhập'."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 401\", function () { pm.response.to.have.status(401); });",
+                      "pm.test(\"JSON lỗi có code = error.api.unauthorized\", function () { pm.expect(pm.response.json().code).to.eql(\"error.api.unauthorized\"); });"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Lịch khởi hành",
+          "item": [
+            {
+              "name": "200 - Tiến độ gom khách",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/departures/{{departureId}}/guarantee",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "departures",
+                    "{{departureId}}",
+                    "guarantee"
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 200\", function () { pm.response.to.have.status(200); });",
+                      "pm.test(\"Đúng lịch đã hỏi\", function () { pm.expect(pm.response.json().departureId).to.eql(Number(pm.collectionVariables.get(\"departureId\"))); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "404 - Lịch không tồn tại",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/departures/99999999/guarantee",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "departures",
+                    "99999999",
+                    "guarantee"
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 404\", function () { pm.response.to.have.status(404); });",
+                      "pm.test(\"JSON lỗi có code = error.notFound\", function () { pm.expect(pm.response.json().code).to.eql(\"error.notFound\"); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "400 - id lịch không phải số",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/departures/abc/guarantee",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "departures",
+                    "abc",
+                    "guarantee"
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 400\", function () { pm.response.to.have.status(400); });",
+                      "pm.test(\"JSON lỗi có code = error.api.badParameter\", function () { pm.expect(pm.response.json().code).to.eql(\"error.api.badParameter\"); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "404 - Luồng SSE của lịch không tồn tại",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/departures/99999999/guarantee/stream",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "departures",
+                    "99999999",
+                    "guarantee",
+                    "stream"
+                  ]
+                },
+                "description": "Ca thành công của luồng SSE giữ kết nối mở nên không đưa vào collection; mở /api/departures/{id}/guarantee/stream trong trình duyệt để xem."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 404\", function () { pm.response.to.have.status(404); });"
+                    ]
+                  }
+                }
+              ]
+            }
+          ],
+          "description": "GET /api/departures/{id}/guarantee/stream (SSE) chỉ có ca lỗi ở đây: ca thành công giữ kết nối mở mãi nên Newman không kết thúc được."
+        },
+        {
+          "name": "Người dùng",
+          "item": [
+            {
+              "name": "200 - Email đã có người dùng",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/users/email-available?email={{adminEmail}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "users",
+                    "email-available"
+                  ],
+                  "query": [
+                    {
+                      "key": "email",
+                      "value": "{{adminEmail}}"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 200\", function () { pm.response.to.have.status(200); });",
+                      "pm.test(\"available = false\", function () { pm.expect(pm.response.json().available).to.eql(false); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 - Email chưa ai dùng",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/users/email-available?email=chua-co-{{$timestamp}}@example.com",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "users",
+                    "email-available"
+                  ],
+                  "query": [
+                    {
+                      "key": "email",
+                      "value": "chua-co-{{$timestamp}}@example.com"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 200\", function () { pm.response.to.have.status(200); });",
+                      "pm.test(\"available = true\", function () { pm.expect(pm.response.json().available).to.eql(true); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "400 - Thiếu tham số email",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/users/email-available",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "users",
+                    "email-available"
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 400\", function () { pm.response.to.have.status(400); });",
+                      "pm.test(\"JSON lỗi có code = error.api.missingParameter\", function () { pm.expect(pm.response.json().code).to.eql(\"error.api.missingParameter\"); });"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Giỏ hàng",
+          "item": [
+            {
+              "name": "200 - Xem giỏ (trống)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/cart",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "cart"
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 200\", function () { pm.response.to.have.status(200); });",
+                      "pm.test(\"Có mảng items\", function () { pm.expect(pm.response.json().items).to.be.an(\"array\"); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 - Thêm lịch khởi hành vào giỏ",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-CSRF-TOKEN",
+                    "value": "{{csrfToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/cart/items",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "cart",
+                    "items"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"departureId\": {{departureId}},\n  \"numAdults\": 2,\n  \"numChildren\": 0\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 200\", function () { pm.response.to.have.status(200); });",
+                      "pm.test(\"Giỏ có đúng lịch vừa thêm\", function () { const ids = pm.response.json().items.map(i => i.departureId); pm.expect(ids).to.include(Number(pm.collectionVariables.get(\"departureId\"))); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "400 - Không chọn tour lẫn lịch",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-CSRF-TOKEN",
+                    "value": "{{csrfToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/cart/items",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "cart",
+                    "items"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"numAdults\": 1\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 400\", function () { pm.response.to.have.status(400); });",
+                      "pm.test(\"JSON lỗi có code = error.validation\", function () { pm.expect(pm.response.json().code).to.eql(\"error.validation\"); });",
+                      "pm.test(\"Có fieldErrors\", function () { pm.expect(pm.response.json().fieldErrors).to.be.an(\"array\").that.is.not.empty; });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "400 - Số người lớn vượt 30",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-CSRF-TOKEN",
+                    "value": "{{csrfToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/cart/items",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "cart",
+                    "items"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"departureId\": {{departureId}},\n  \"numAdults\": 31\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 400\", function () { pm.response.to.have.status(400); });",
+                      "pm.test(\"JSON lỗi có code = error.validation\", function () { pm.expect(pm.response.json().code).to.eql(\"error.validation\"); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "400 - JSON hỏng",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-CSRF-TOKEN",
+                    "value": "{{csrfToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/cart/items",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "cart",
+                    "items"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{ \"departureId\": "
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 400\", function () { pm.response.to.have.status(400); });",
+                      "pm.test(\"JSON lỗi có code = error.api.unreadable\", function () { pm.expect(pm.response.json().code).to.eql(\"error.api.unreadable\"); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "409 - Tour không tồn tại",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-CSRF-TOKEN",
+                    "value": "{{csrfToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/cart/items",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "cart",
+                    "items"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"tourId\": 99999999,\n  \"numAdults\": 1\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 409\", function () { pm.response.to.have.status(409); });",
+                      "pm.test(\"JSON lỗi có code = error.cart.tourNotFound\", function () { pm.expect(pm.response.json().code).to.eql(\"error.cart.tourNotFound\"); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "403 - Thiếu header CSRF",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/cart/items",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "cart",
+                    "items"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"departureId\": {{departureId}},\n  \"numAdults\": 1\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 403\", function () { pm.response.to.have.status(403); });",
+                      "pm.test(\"JSON lỗi có code = error.api.forbidden\", function () { pm.expect(pm.response.json().code).to.eql(\"error.api.forbidden\"); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 - Sửa số khách",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "X-CSRF-TOKEN",
+                    "value": "{{csrfToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/cart/items/{{departureId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "cart",
+                    "items",
+                    "{{departureId}}"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"numAdults\": 3,\n  \"numChildren\": 1\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 200\", function () { pm.response.to.have.status(200); });",
+                      "pm.test(\"Số người lớn đã thành 3\", function () { const it = pm.response.json().items.find(i => i.departureId == pm.collectionVariables.get(\"departureId\")); pm.expect(it.numAdults).to.eql(3); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "409 - Sửa dòng không có trong giỏ",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "X-CSRF-TOKEN",
+                    "value": "{{csrfToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/cart/items/99999999",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "cart",
+                    "items",
+                    "99999999"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"numAdults\": 1,\n  \"numChildren\": 0\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 409\", function () { pm.response.to.have.status(409); });",
+                      "pm.test(\"JSON lỗi có code = error.cart.itemNotFound\", function () { pm.expect(pm.response.json().code).to.eql(\"error.cart.itemNotFound\"); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "400 - Số trẻ em âm",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "X-CSRF-TOKEN",
+                    "value": "{{csrfToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/cart/items/{{departureId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "cart",
+                    "items",
+                    "{{departureId}}"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"numAdults\": 1,\n  \"numChildren\": -1\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 400\", function () { pm.response.to.have.status(400); });",
+                      "pm.test(\"JSON lỗi có code = error.validation\", function () { pm.expect(pm.response.json().code).to.eql(\"error.validation\"); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 - Xoá một dòng",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "X-CSRF-TOKEN",
+                    "value": "{{csrfToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/cart/items/{{departureId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "cart",
+                    "items",
+                    "{{departureId}}"
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 200\", function () { pm.response.to.have.status(200); });",
+                      "pm.test(\"Giỏ không còn dòng đó\", function () { pm.expect(pm.response.json().items.map(i => i.departureId)).to.not.include(Number(pm.collectionVariables.get(\"departureId\"))); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "400 - departureId không phải số",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "X-CSRF-TOKEN",
+                    "value": "{{csrfToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/cart/items/abc",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "cart",
+                    "items",
+                    "abc"
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 400\", function () { pm.response.to.have.status(400); });",
+                      "pm.test(\"JSON lỗi có code = error.api.badParameter\", function () { pm.expect(pm.response.json().code).to.eql(\"error.api.badParameter\"); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 - Xoá hết giỏ",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "X-CSRF-TOKEN",
+                    "value": "{{csrfToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/cart",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "cart"
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 200\", function () { pm.response.to.have.status(200); });",
+                      "pm.test(\"Giỏ trống\", function () { pm.expect(pm.response.json().items).to.be.empty; });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "403 - Xoá hết giỏ khi thiếu CSRF",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/cart",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "cart"
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 403\", function () { pm.response.to.have.status(403); });",
+                      "pm.test(\"JSON lỗi có code = error.api.forbidden\", function () { pm.expect(pm.response.json().code).to.eql(\"error.api.forbidden\"); });"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Khuyến mãi",
+          "item": [
+            {
+              "name": "401 - Kiểm mã khi chưa đăng nhập",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/promotions/check?code=ABC",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "promotions",
+                    "check"
+                  ],
+                  "query": [
+                    {
+                      "key": "code",
+                      "value": "ABC"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 401\", function () { pm.response.to.have.status(401); });",
+                      "pm.test(\"JSON lỗi có code = error.api.unauthorized\", function () { pm.expect(pm.response.json().code).to.eql(\"error.api.unauthorized\"); });"
+                    ]
+                  }
+                }
+              ]
+            }
+          ],
+          "description": "Kiểm mã khuyến mãi cần đăng nhập. Ca 400/409 nằm ở thư mục 2 (khách hàng), ca 200 ở thư mục 3 (quản trị tự tạo mã tạm rồi xoá)."
+        },
+        {
+          "name": "Theo dõi hành vi",
+          "item": [
+            {
+              "name": "202 - Ghi sự kiện xem tour",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-CSRF-TOKEN",
+                    "value": "{{csrfToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/tracking",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "tracking"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"type\": \"VIEW\",\n  \"tourId\": {{tourId}},\n  \"pageUrl\": \"/tours/postman\"\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 202\", function () { pm.response.to.have.status(202); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "400 - Sự kiện VIEW thiếu tourId",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-CSRF-TOKEN",
+                    "value": "{{csrfToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/tracking",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "tracking"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"type\": \"VIEW\"\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 400\", function () { pm.response.to.have.status(400); });",
+                      "pm.test(\"JSON lỗi có code = error.validation\", function () { pm.expect(pm.response.json().code).to.eql(\"error.validation\"); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "400 - Loại sự kiện không có",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-CSRF-TOKEN",
+                    "value": "{{csrfToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/tracking",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "tracking"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"type\": \"KHONG_CO\",\n  \"tourId\": 1\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 400\", function () { pm.response.to.have.status(400); });",
+                      "pm.test(\"JSON lỗi có code = error.api.unreadable\", function () { pm.expect(pm.response.json().code).to.eql(\"error.api.unreadable\"); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "403 - Thiếu header CSRF",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/tracking",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "tracking"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"type\": \"VIEW\",\n  \"tourId\": {{tourId}}\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 403\", function () { pm.response.to.have.status(403); });"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Trợ lý AI",
+          "item": [
+            {
+              "name": "200 hoặc 503 - Hỏi trợ lý",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-CSRF-TOKEN",
+                    "value": "{{csrfToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/chat",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "chat"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"message\": \"Gợi ý giúp tôi một tour biển dưới 5 triệu\"\n}"
+                },
+                "description": "Kết quả phụ thuộc cấu hình: có GEMINI_API_KEY thì 200 kèm câu trả lời, không có thì 503 (app vẫn chạy đủ chức năng khác)."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"200 khi AI bật, 503 khi chưa cấu hình GEMINI_API_KEY\", function () { pm.expect(pm.response.code).to.be.oneOf([200, 503]); });",
+                      "if (pm.response.code === 200) { pm.test(\"Có câu trả lời\", function () { pm.expect(pm.response.json().reply).to.be.a(\"string\").and.not.empty; }); }",
+                      "else { pm.test(\"JSON lỗi AI tắt\", function () { pm.expect(pm.response.json().status).to.eql(503); }); }"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "400 - Tin nhắn rỗng",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-CSRF-TOKEN",
+                    "value": "{{csrfToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/chat",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "chat"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"message\": \"\"\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 400\", function () { pm.response.to.have.status(400); });",
+                      "pm.test(\"JSON lỗi có code = error.validation\", function () { pm.expect(pm.response.json().code).to.eql(\"error.validation\"); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "403 - Thiếu header CSRF",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/chat",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "chat"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"message\": \"Xin chào\"\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 403\", function () { pm.response.to.have.status(403); });",
+                      "pm.test(\"JSON lỗi có code = error.api.forbidden\", function () { pm.expect(pm.response.json().code).to.eql(\"error.api.forbidden\"); });"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Quản trị khi chưa đăng nhập",
+          "item": [
+            {
+              "name": "401 - Thống kê tổng quan",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/stats/overview",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin",
+                    "stats",
+                    "overview"
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 401\", function () { pm.response.to.have.status(401); });",
+                      "pm.test(\"JSON lỗi có code = error.api.unauthorized\", function () { pm.expect(pm.response.json().code).to.eql(\"error.api.unauthorized\"); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "401 - Doanh thu theo tháng",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/stats/revenue",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin",
+                    "stats",
+                    "revenue"
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 401\", function () { pm.response.to.have.status(401); });",
+                      "pm.test(\"JSON lỗi có code = error.api.unauthorized\", function () { pm.expect(pm.response.json().code).to.eql(\"error.api.unauthorized\"); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "401 - Tour bán chạy",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/stats/top-tours",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin",
+                    "stats",
+                    "top-tours"
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 401\", function () { pm.response.to.have.status(401); });",
+                      "pm.test(\"JSON lỗi có code = error.api.unauthorized\", function () { pm.expect(pm.response.json().code).to.eql(\"error.api.unauthorized\"); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "401 - Xoá tour",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "X-CSRF-TOKEN",
+                    "value": "{{csrfToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/tours/{{tourId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin",
+                    "tours",
+                    "{{tourId}}"
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 401\", function () { pm.response.to.have.status(401); });",
+                      "pm.test(\"JSON lỗi có code = error.api.unauthorized\", function () { pm.expect(pm.response.json().code).to.eql(\"error.api.unauthorized\"); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "401 - Xoá danh mục",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "X-CSRF-TOKEN",
+                    "value": "{{csrfToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/categories/{{categoryId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin",
+                    "categories",
+                    "{{categoryId}}"
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 401\", function () { pm.response.to.have.status(401); });",
+                      "pm.test(\"JSON lỗi có code = error.api.unauthorized\", function () { pm.expect(pm.response.json().code).to.eql(\"error.api.unauthorized\"); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "401 - Xoá người dùng",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "X-CSRF-TOKEN",
+                    "value": "{{csrfToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/users/1",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin",
+                    "users",
+                    "1"
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 401\", function () { pm.response.to.have.status(401); });",
+                      "pm.test(\"JSON lỗi có code = error.api.unauthorized\", function () { pm.expect(pm.response.json().code).to.eql(\"error.api.unauthorized\"); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "401 - Xoá mã khuyến mãi",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "X-CSRF-TOKEN",
+                    "value": "{{csrfToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/promotions/1",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin",
+                    "promotions",
+                    "1"
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 401\", function () { pm.response.to.have.status(401); });",
+                      "pm.test(\"JSON lỗi có code = error.api.unauthorized\", function () { pm.expect(pm.response.json().code).to.eql(\"error.api.unauthorized\"); });"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "description": "Không đăng nhập. Các API công khai, cùng các ca 400/404/409, thiếu CSRF (403) và gọi API quản trị khi chưa đăng nhập (401)."
+    },
+    {
+      "name": "2. Khách hàng đã đăng nhập",
+      "item": [
+        {
+          "name": "Đăng nhập khách hàng",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "email",
+                  "value": "{{customerEmail}}",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{password}}",
+                  "type": "text"
+                },
+                {
+                  "key": "_csrf",
+                  "value": "{{csrfToken}}",
+                  "type": "text"
+                }
+              ]
+            },
+            "description": "Đăng nhập bằng form như trình duyệt; cookie JSESSIONID được Postman giữ trong cookie jar."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Đăng nhập thành công: 302 và không quay lại /login?error\", function () {",
+                  "    pm.response.to.have.status(302);",
+                  "    pm.expect(pm.response.headers.get(\"Location\") || \"\").to.not.include(\"error\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Lấy mã CSRF mới sau đăng nhập",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                ""
+              ]
+            },
+            "description": "Mở trang chủ để lấy mã CSRF từ <meta name=\"_csrf\">; mọi POST/PUT/DELETE sau đó gửi header X-CSRF-TOKEN."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Mã trạng thái 200\", function () { pm.response.to.have.status(200); });",
+                  "const m = pm.response.text().match(/<meta name=\"_csrf\" content=\"([^\"]+)\"/);",
+                  "pm.test(\"Trang HTML có thẻ meta _csrf\", function () { pm.expect(m, \"không thấy <meta name=_csrf>\").to.not.be.null; });",
+                  "if (m) { pm.collectionVariables.set(\"csrfToken\", m[1]); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "409 - Kiểm mã khuyến mãi không tồn tại",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/promotions/check?code=KHONGCOMANAY",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "promotions",
+                "check"
+              ],
+              "query": [
+                {
+                  "key": "code",
+                  "value": "KHONGCOMANAY"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Mã trạng thái 409\", function () { pm.response.to.have.status(409); });",
+                  "pm.test(\"JSON lỗi có code = error.coupon.notFound\", function () { pm.expect(pm.response.json().code).to.eql(\"error.coupon.notFound\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "409 - Kiểm mã khuyến mãi rỗng",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/promotions/check?code=",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "promotions",
+                "check"
+              ],
+              "query": [
+                {
+                  "key": "code",
+                  "value": ""
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Mã trạng thái 409\", function () { pm.response.to.have.status(409); });",
+                  "pm.test(\"JSON lỗi có code = error.coupon.empty\", function () { pm.expect(pm.response.json().code).to.eql(\"error.coupon.empty\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "400 - Kiểm mã khuyến mãi thiếu tham số code",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/promotions/check",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "promotions",
+                "check"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Mã trạng thái 400\", function () { pm.response.to.have.status(400); });",
+                  "pm.test(\"JSON lỗi có code = error.api.missingParameter\", function () { pm.expect(pm.response.json().code).to.eql(\"error.api.missingParameter\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "403 - Thống kê tổng quan",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/stats/overview",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "stats",
+                "overview"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Mã trạng thái 403\", function () { pm.response.to.have.status(403); });",
+                  "pm.test(\"JSON lỗi có code = error.api.forbidden\", function () { pm.expect(pm.response.json().code).to.eql(\"error.api.forbidden\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "403 - Tour bán chạy",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/stats/top-tours",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "stats",
+                "top-tours"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Mã trạng thái 403\", function () { pm.response.to.have.status(403); });",
+                  "pm.test(\"JSON lỗi có code = error.api.forbidden\", function () { pm.expect(pm.response.json().code).to.eql(\"error.api.forbidden\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "403 - Xoá tour",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrfToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/tours/{{tourId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "tours",
+                "{{tourId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Mã trạng thái 403\", function () { pm.response.to.have.status(403); });",
+                  "pm.test(\"JSON lỗi có code = error.api.forbidden\", function () { pm.expect(pm.response.json().code).to.eql(\"error.api.forbidden\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "403 - Xoá danh mục",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrfToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/categories/{{categoryId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "categories",
+                "{{categoryId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Mã trạng thái 403\", function () { pm.response.to.have.status(403); });",
+                  "pm.test(\"JSON lỗi có code = error.api.forbidden\", function () { pm.expect(pm.response.json().code).to.eql(\"error.api.forbidden\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "403 - Xoá người dùng",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrfToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/users/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "users",
+                "1"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Mã trạng thái 403\", function () { pm.response.to.have.status(403); });",
+                  "pm.test(\"JSON lỗi có code = error.api.forbidden\", function () { pm.expect(pm.response.json().code).to.eql(\"error.api.forbidden\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "403 - Xoá mã khuyến mãi",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrfToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/promotions/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "promotions",
+                "1"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Mã trạng thái 403\", function () { pm.response.to.have.status(403); });",
+                  "pm.test(\"JSON lỗi có code = error.api.forbidden\", function () { pm.expect(pm.response.json().code).to.eql(\"error.api.forbidden\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Đăng xuất",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "logout"
+              ]
+            },
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "_csrf",
+                  "value": "{{csrfToken}}",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Đăng xuất: 302\", function () { pm.response.to.have.status(302); });"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Lấy mã CSRF cho phiên khách mới",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                ""
+              ]
+            },
+            "description": "Mở trang chủ để lấy mã CSRF từ <meta name=\"_csrf\">; mọi POST/PUT/DELETE sau đó gửi header X-CSRF-TOKEN."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Mã trạng thái 200\", function () { pm.response.to.have.status(200); });",
+                  "const m = pm.response.text().match(/<meta name=\"_csrf\" content=\"([^\"]+)\"/);",
+                  "pm.test(\"Trang HTML có thẻ meta _csrf\", function () { pm.expect(m, \"không thấy <meta name=_csrf>\").to.not.be.null; });",
+                  "if (m) { pm.collectionVariables.set(\"csrfToken\", m[1]); }"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "description": "Đăng nhập bằng tài khoản CUSTOMER: kiểm mã khuyến mãi sai (400/409) và mọi API /api/admin/** phải trả 403. Chỉ có ca lỗi, không đổi dữ liệu."
+    },
+    {
+      "name": "3. Quản trị",
+      "item": [
+        {
+          "name": "Đăng nhập admin",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "email",
+                  "value": "{{adminEmail}}",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{password}}",
+                  "type": "text"
+                },
+                {
+                  "key": "_csrf",
+                  "value": "{{csrfToken}}",
+                  "type": "text"
+                }
+              ]
+            },
+            "description": "Đăng nhập bằng form như trình duyệt; cookie JSESSIONID được Postman giữ trong cookie jar."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Đăng nhập thành công: 302 và không quay lại /login?error\", function () {",
+                  "    pm.response.to.have.status(302);",
+                  "    pm.expect(pm.response.headers.get(\"Location\") || \"\").to.not.include(\"error\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Lấy mã CSRF mới sau đăng nhập",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                ""
+              ]
+            },
+            "description": "Mở trang chủ để lấy mã CSRF từ <meta name=\"_csrf\">; mọi POST/PUT/DELETE sau đó gửi header X-CSRF-TOKEN."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Mã trạng thái 200\", function () { pm.response.to.have.status(200); });",
+                  "const m = pm.response.text().match(/<meta name=\"_csrf\" content=\"([^\"]+)\"/);",
+                  "pm.test(\"Trang HTML có thẻ meta _csrf\", function () { pm.expect(m, \"không thấy <meta name=_csrf>\").to.not.be.null; });",
+                  "if (m) { pm.collectionVariables.set(\"csrfToken\", m[1]); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Thống kê",
+          "item": [
+            {
+              "name": "200 - Tổng quan",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/stats/overview",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin",
+                    "stats",
+                    "overview"
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 200\", function () { pm.response.to.have.status(200); });",
+                      "pm.test(\"Trả object số liệu\", function () { pm.expect(pm.response.json()).to.be.an(\"object\"); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 - Doanh thu theo tháng",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/stats/revenue",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin",
+                    "stats",
+                    "revenue"
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 200\", function () { pm.response.to.have.status(200); });",
+                      "pm.test(\"Trả mảng các tháng\", function () { pm.expect(pm.response.json()).to.be.an(\"array\"); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 - Top 3 tour bán chạy",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/stats/top-tours?limit=3",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin",
+                    "stats",
+                    "top-tours"
+                  ],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "3"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 200\", function () { pm.response.to.have.status(200); });",
+                      "pm.test(\"Tối đa 3 tour\", function () { pm.expect(pm.response.json().length).to.be.at.most(3); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "400 - limit không phải số",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/stats/top-tours?limit=ba",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin",
+                    "stats",
+                    "top-tours"
+                  ],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "ba"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 400\", function () { pm.response.to.have.status(400); });",
+                      "pm.test(\"JSON lỗi có code = error.api.badParameter\", function () { pm.expect(pm.response.json().code).to.eql(\"error.api.badParameter\"); });"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Khuyến mãi: kiểm mã (200) và xoá",
+          "item": [
+            {
+              "name": "Tạo mã khuyến mãi tạm (form quản trị)",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/admin/promotions/save",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "promotions",
+                    "save"
+                  ]
+                },
+                "body": {
+                  "mode": "urlencoded",
+                  "urlencoded": [
+                    {
+                      "key": "code",
+                      "value": "PM{{ts}}",
+                      "type": "text"
+                    },
+                    {
+                      "key": "name",
+                      "value": "Postman temp {{ts}}",
+                      "type": "text"
+                    },
+                    {
+                      "key": "discountType",
+                      "value": "PERCENT",
+                      "type": "text"
+                    },
+                    {
+                      "key": "discountValue",
+                      "value": "10",
+                      "type": "text"
+                    },
+                    {
+                      "key": "minOrderAmount",
+                      "value": "0",
+                      "type": "text"
+                    },
+                    {
+                      "key": "usageLimitPerUser",
+                      "value": "1",
+                      "type": "text"
+                    },
+                    {
+                      "key": "startAt",
+                      "value": "{{promoStart}}",
+                      "type": "text"
+                    },
+                    {
+                      "key": "endAt",
+                      "value": "{{promoEnd}}",
+                      "type": "text"
+                    },
+                    {
+                      "key": "active",
+                      "value": "true",
+                      "type": "text"
+                    },
+                    {
+                      "key": "_csrf",
+                      "value": "{{csrfToken}}",
+                      "type": "text"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set(\"ts\", String(Date.now()));",
+                      "const pad = n => String(n).padStart(2, \"0\");",
+                      "const fmt = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;",
+                      "const now = new Date();",
+                      "pm.collectionVariables.set(\"promoStart\", fmt(new Date(now.getTime() - 24 * 3600 * 1000)));",
+                      "pm.collectionVariables.set(\"promoEnd\", fmt(new Date(now.getTime() + 30 * 24 * 3600 * 1000)));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Lưu thành công: 302 về trang danh sách\", function () {",
+                      "    pm.response.to.have.status(302);",
+                      "    pm.expect(pm.response.headers.get(\"Location\") || \"\").to.not.include(\"form\");",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "protocolProfileBehavior": {
+                "followRedirects": false
+              }
+            },
+            {
+              "name": "Tìm id mã tạm",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/admin/promotions?keyword=PM{{ts}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "promotions"
+                  ],
+                  "query": [
+                    {
+                      "key": "keyword",
+                      "value": "PM{{ts}}"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 200\", function () { pm.response.to.have.status(200); });",
+                      "const m = pm.response.text().match(/data-ajax-delete=\"\\/api\\/admin\\/promotions\\/(\\d+)\"/);",
+                      "pm.test(\"Tìm thấy id bản ghi tạm trong danh sách\", function () { pm.expect(m, \"không thấy dòng nào\").to.not.be.null; });",
+                      "if (m) { pm.collectionVariables.set(\"tempPromotionId\", m[1]); }"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Thêm hàng vào giỏ để có tổng tiền",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-CSRF-TOKEN",
+                    "value": "{{csrfToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/cart/items",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "cart",
+                    "items"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"departureId\": {{departureId}},\n  \"numAdults\": 1\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 200\", function () { pm.response.to.have.status(200); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 - Kiểm mã tạm: giảm 10%",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/promotions/check?code=PM{{ts}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "promotions",
+                    "check"
+                  ],
+                  "query": [
+                    {
+                      "key": "code",
+                      "value": "PM{{ts}}"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 200\", function () { pm.response.to.have.status(200); });",
+                      "pm.test(\"Giảm > 0 và tổng sau = tổng trước - giảm\", function () { const b = pm.response.json(); pm.expect(b.discount).to.be.above(0); pm.expect(b.totalAfter).to.be.closeTo(b.totalBefore - b.discount, 0.01); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "204 - Xoá mã tạm",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "X-CSRF-TOKEN",
+                    "value": "{{csrfToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/promotions/{{tempPromotionId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin",
+                    "promotions",
+                    "{{tempPromotionId}}"
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 204\", function () { pm.response.to.have.status(204); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "404 - Xoá lại mã vừa xoá",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "X-CSRF-TOKEN",
+                    "value": "{{csrfToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/promotions/{{tempPromotionId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin",
+                    "promotions",
+                    "{{tempPromotionId}}"
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 404\", function () { pm.response.to.have.status(404); });",
+                      "pm.test(\"JSON lỗi có code = error.notFound\", function () { pm.expect(pm.response.json().code).to.eql(\"error.notFound\"); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "409 - Kiểm mã đã bị xoá",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/promotions/check?code=PM{{ts}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "promotions",
+                    "check"
+                  ],
+                  "query": [
+                    {
+                      "key": "code",
+                      "value": "PM{{ts}}"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 409\", function () { pm.response.to.have.status(409); });",
+                      "pm.test(\"JSON lỗi có code = error.coupon.notFound\", function () { pm.expect(pm.response.json().code).to.eql(\"error.coupon.notFound\"); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "403 - Xoá mã khi thiếu CSRF",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/promotions/99999999",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin",
+                    "promotions",
+                    "99999999"
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 403\", function () { pm.response.to.have.status(403); });",
+                      "pm.test(\"JSON lỗi có code = error.api.forbidden\", function () { pm.expect(pm.response.json().code).to.eql(\"error.api.forbidden\"); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Dọn giỏ",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "X-CSRF-TOKEN",
+                    "value": "{{csrfToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/cart",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "cart"
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 200\", function () { pm.response.to.have.status(200); });"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Danh mục: xoá",
+          "item": [
+            {
+              "name": "Tạo danh mục tạm (form quản trị)",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/admin/categories/save",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "categories",
+                    "save"
+                  ]
+                },
+                "body": {
+                  "mode": "urlencoded",
+                  "urlencoded": [
+                    {
+                      "key": "name",
+                      "value": "Postman temp {{ts}}",
+                      "type": "text"
+                    },
+                    {
+                      "key": "description",
+                      "value": "Tao boi Postman, se bi xoa ngay",
+                      "type": "text"
+                    },
+                    {
+                      "key": "active",
+                      "value": "true",
+                      "type": "text"
+                    },
+                    {
+                      "key": "_csrf",
+                      "value": "{{csrfToken}}",
+                      "type": "text"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set(\"ts\", String(Date.now()));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Lưu thành công: 302 về trang danh sách\", function () {",
+                      "    pm.response.to.have.status(302);",
+                      "    pm.expect(pm.response.headers.get(\"Location\") || \"\").to.not.include(\"form\");",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "protocolProfileBehavior": {
+                "followRedirects": false
+              }
+            },
+            {
+              "name": "Tìm id danh mục tạm",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/admin/categories?keyword={{ts}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "categories"
+                  ],
+                  "query": [
+                    {
+                      "key": "keyword",
+                      "value": "{{ts}}"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 200\", function () { pm.response.to.have.status(200); });",
+                      "const m = pm.response.text().match(/data-ajax-delete=\"\\/api\\/admin\\/categories\\/(\\d+)\"/);",
+                      "pm.test(\"Tìm thấy id bản ghi tạm trong danh sách\", function () { pm.expect(m, \"không thấy dòng nào\").to.not.be.null; });",
+                      "if (m) { pm.collectionVariables.set(\"tempCategoryId\", m[1]); }"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "204 - Xoá danh mục tạm",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "X-CSRF-TOKEN",
+                    "value": "{{csrfToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/categories/{{tempCategoryId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin",
+                    "categories",
+                    "{{tempCategoryId}}"
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 204\", function () { pm.response.to.have.status(204); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "404 - Xoá lại danh mục vừa xoá",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "X-CSRF-TOKEN",
+                    "value": "{{csrfToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/categories/{{tempCategoryId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin",
+                    "categories",
+                    "{{tempCategoryId}}"
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 404\", function () { pm.response.to.have.status(404); });",
+                      "pm.test(\"JSON lỗi có code = error.notFound\", function () { pm.expect(pm.response.json().code).to.eql(\"error.notFound\"); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "409 - Xoá danh mục còn tour",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "X-CSRF-TOKEN",
+                    "value": "{{csrfToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/categories/{{categoryId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin",
+                    "categories",
+                    "{{categoryId}}"
+                  ]
+                },
+                "description": "categoryId lấy từ một tour có thật nên chắc chắn còn tour: bị chặn, không xoá gì."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 409\", function () { pm.response.to.have.status(409); });",
+                      "pm.test(\"JSON lỗi có code = error.category.delete.hasTours\", function () { pm.expect(pm.response.json().code).to.eql(\"error.category.delete.hasTours\"); });"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Tour: xoá",
+          "item": [
+            {
+              "name": "Tạo tour tạm, chưa bật (form quản trị)",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/admin/tours/save",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "tours",
+                    "save"
+                  ]
+                },
+                "body": {
+                  "mode": "urlencoded",
+                  "urlencoded": [
+                    {
+                      "key": "code",
+                      "value": "PM{{ts}}",
+                      "type": "text"
+                    },
+                    {
+                      "key": "name",
+                      "value": "Postman temp tour {{ts}}",
+                      "type": "text"
+                    },
+                    {
+                      "key": "departureLocation",
+                      "value": "TP.HCM",
+                      "type": "text"
+                    },
+                    {
+                      "key": "destination",
+                      "value": "Postman",
+                      "type": "text"
+                    },
+                    {
+                      "key": "durationDays",
+                      "value": "2",
+                      "type": "text"
+                    },
+                    {
+                      "key": "durationNights",
+                      "value": "1",
+                      "type": "text"
+                    },
+                    {
+                      "key": "basePrice",
+                      "value": "1000000",
+                      "type": "text"
+                    },
+                    {
+                      "key": "categoryId",
+                      "value": "{{categoryId}}",
+                      "type": "text"
+                    },
+                    {
+                      "key": "_active",
+                      "value": "on",
+                      "type": "text"
+                    },
+                    {
+                      "key": "_featured",
+                      "value": "on",
+                      "type": "text"
+                    },
+                    {
+                      "key": "_csrf",
+                      "value": "{{csrfToken}}",
+                      "type": "text"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set(\"ts\", String(Date.now()));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Lưu thành công: 302 về trang danh sách\", function () {",
+                      "    pm.response.to.have.status(302);",
+                      "    pm.expect(pm.response.headers.get(\"Location\") || \"\").to.not.include(\"form\");",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "protocolProfileBehavior": {
+                "followRedirects": false
+              }
+            },
+            {
+              "name": "Tìm id tour tạm",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/admin/tours?keyword={{ts}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "tours"
+                  ],
+                  "query": [
+                    {
+                      "key": "keyword",
+                      "value": "{{ts}}"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 200\", function () { pm.response.to.have.status(200); });",
+                      "const m = pm.response.text().match(/data-ajax-delete=\"\\/api\\/admin\\/tours\\/(\\d+)\"/);",
+                      "pm.test(\"Tìm thấy id bản ghi tạm trong danh sách\", function () { pm.expect(m, \"không thấy dòng nào\").to.not.be.null; });",
+                      "if (m) { pm.collectionVariables.set(\"tempTourId\", m[1]); }"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "204 - Xoá tour tạm",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "X-CSRF-TOKEN",
+                    "value": "{{csrfToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/tours/{{tempTourId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin",
+                    "tours",
+                    "{{tempTourId}}"
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 204\", function () { pm.response.to.have.status(204); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "404 - Xoá lại tour vừa xoá",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "X-CSRF-TOKEN",
+                    "value": "{{csrfToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/tours/{{tempTourId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin",
+                    "tours",
+                    "{{tempTourId}}"
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 404\", function () { pm.response.to.have.status(404); });",
+                      "pm.test(\"JSON lỗi có code = error.notFound\", function () { pm.expect(pm.response.json().code).to.eql(\"error.notFound\"); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "400 - id tour không phải số",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "X-CSRF-TOKEN",
+                    "value": "{{csrfToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/tours/abc",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin",
+                    "tours",
+                    "abc"
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 400\", function () { pm.response.to.have.status(400); });",
+                      "pm.test(\"JSON lỗi có code = error.api.badParameter\", function () { pm.expect(pm.response.json().code).to.eql(\"error.api.badParameter\"); });"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Người dùng: xoá",
+          "item": [
+            {
+              "name": "Tạo người dùng tạm (form quản trị)",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/admin/users/save",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "users",
+                    "save"
+                  ]
+                },
+                "body": {
+                  "mode": "urlencoded",
+                  "urlencoded": [
+                    {
+                      "key": "fullName",
+                      "value": "Postman Temp",
+                      "type": "text"
+                    },
+                    {
+                      "key": "email",
+                      "value": "postman.{{ts}}@example.com",
+                      "type": "text"
+                    },
+                    {
+                      "key": "phone",
+                      "value": "{{tempPhone}}",
+                      "type": "text"
+                    },
+                    {
+                      "key": "role",
+                      "value": "CUSTOMER",
+                      "type": "text"
+                    },
+                    {
+                      "key": "enabled",
+                      "value": "true",
+                      "type": "text"
+                    },
+                    {
+                      "key": "newPassword",
+                      "value": "123456",
+                      "type": "text"
+                    },
+                    {
+                      "key": "_csrf",
+                      "value": "{{csrfToken}}",
+                      "type": "text"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set(\"ts\", String(Date.now()));",
+                      "pm.collectionVariables.set(\"tempPhone\", \"09\" + String(Date.now()).slice(-8));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Lưu thành công: 302 về trang danh sách\", function () {",
+                      "    pm.response.to.have.status(302);",
+                      "    pm.expect(pm.response.headers.get(\"Location\") || \"\").to.not.include(\"form\");",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "protocolProfileBehavior": {
+                "followRedirects": false
+              }
+            },
+            {
+              "name": "Tìm id người dùng tạm",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/admin/users?keyword=postman.{{ts}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "users"
+                  ],
+                  "query": [
+                    {
+                      "key": "keyword",
+                      "value": "postman.{{ts}}"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 200\", function () { pm.response.to.have.status(200); });",
+                      "const m = pm.response.text().match(/data-ajax-delete=\"\\/api\\/admin\\/users\\/(\\d+)\"/);",
+                      "pm.test(\"Tìm thấy id bản ghi tạm trong danh sách\", function () { pm.expect(m, \"không thấy dòng nào\").to.not.be.null; });",
+                      "if (m) { pm.collectionVariables.set(\"tempUserId\", m[1]); }"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "204 - Xoá người dùng tạm",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "X-CSRF-TOKEN",
+                    "value": "{{csrfToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/users/{{tempUserId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin",
+                    "users",
+                    "{{tempUserId}}"
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 204\", function () { pm.response.to.have.status(204); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "404 - Xoá lại người dùng vừa xoá",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "X-CSRF-TOKEN",
+                    "value": "{{csrfToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/users/{{tempUserId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin",
+                    "users",
+                    "{{tempUserId}}"
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 404\", function () { pm.response.to.have.status(404); });",
+                      "pm.test(\"JSON lỗi có code = error.notFound\", function () { pm.expect(pm.response.json().code).to.eql(\"error.notFound\"); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Tìm id của chính admin",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/admin/users?keyword={{adminEmail}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "admin",
+                    "users"
+                  ],
+                  "query": [
+                    {
+                      "key": "keyword",
+                      "value": "{{adminEmail}}"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 200\", function () { pm.response.to.have.status(200); });",
+                      "const m = pm.response.text().match(/data-ajax-delete=\"\\/api\\/admin\\/users\\/(\\d+)\"/);",
+                      "pm.test(\"Tìm thấy id bản ghi tạm trong danh sách\", function () { pm.expect(m, \"không thấy dòng nào\").to.not.be.null; });",
+                      "if (m) { pm.collectionVariables.set(\"adminId\", m[1]); }"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "409 - Admin tự xoá chính mình",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "X-CSRF-TOKEN",
+                    "value": "{{csrfToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/users/{{adminId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin",
+                    "users",
+                    "{{adminId}}"
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Mã trạng thái 409\", function () { pm.response.to.have.status(409); });",
+                      "pm.test(\"JSON lỗi có code = error.user.delete.self\", function () { pm.expect(pm.response.json().code).to.eql(\"error.user.delete.self\"); });"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Đăng xuất",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "logout"
+              ]
+            },
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "_csrf",
+                  "value": "{{csrfToken}}",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Đăng xuất: 302\", function () { pm.response.to.have.status(302); });"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        }
+      ],
+      "description": "Đăng nhập ADMIN. Ca xoá thành công (204) luôn xoá bản ghi TẠM do chính collection vừa tạo qua form quản trị, nên chạy trên CSDL demo không mất dữ liệu mẫu."
+    }
+  ],
+  "variable": [
+    {
+      "key": "adminEmail",
+      "value": "admin@tourbooking.vn"
+    },
+    {
+      "key": "customerEmail",
+      "value": "cuong.le@gmail.com"
+    },
+    {
+      "key": "password",
+      "value": "123456"
+    },
+    {
+      "key": "csrfToken",
+      "value": ""
+    },
+    {
+      "key": "tourId",
+      "value": ""
+    },
+    {
+      "key": "categoryId",
+      "value": ""
+    },
+    {
+      "key": "departureId",
+      "value": ""
+    },
+    {
+      "key": "ts",
+      "value": ""
+    }
+  ]
+}

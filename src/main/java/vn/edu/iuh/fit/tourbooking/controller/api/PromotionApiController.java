@@ -1,6 +1,9 @@
 package vn.edu.iuh.fit.tourbooking.controller.api;
 
 import jakarta.servlet.http.HttpSession;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -15,6 +18,7 @@ import vn.edu.iuh.fit.tourbooking.session.Cart;
 import java.math.BigDecimal;
 
 @RestController
+@Tag(name = "Khuyến mãi", description = "Kiểm mã khuyến mãi theo giỏ hàng hiện tại (cần đăng nhập).")
 @RequestMapping("/api/promotions")
 @RequiredArgsConstructor
 // REST AJAX: kiểm mã khuyến mãi ngay tại trang giỏ hàng/checkout trước khi đặt tour.
@@ -29,6 +33,11 @@ public class PromotionApiController {
                                BigDecimal totalAfter) {
     }
 
+    @Operation(summary = "Kiểm một mã khuyến mãi")
+    @ApiResponse(responseCode = "200", description = "Mã dùng được, trả số tiền giảm")
+    @ApiResponse(responseCode = "400", description = "Thiếu tham số code")
+    @ApiResponse(responseCode = "401", description = "Chưa đăng nhập")
+    @ApiResponse(responseCode = "409", description = "Mã không tồn tại, hết hạn, hết lượt hoặc đơn chưa đủ giá trị tối thiểu")
     @GetMapping("/check")
     public CouponResult check(@RequestParam String code,
                               @AuthenticationPrincipal CustomUserDetails principal,
