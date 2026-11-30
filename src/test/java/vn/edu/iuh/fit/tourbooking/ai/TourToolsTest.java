@@ -157,7 +157,8 @@ class TourToolsTest {
     void system_prompt_mentions_guests_and_deposit() {
         assertThat(AiConfigAccess.systemPrompt()).contains("guests").contains("đặt cọc")
                 .contains("depositAvailable = false").contains("thanh toán toàn bộ")
-                .contains("X = bookedSeats");
+                .contains("X = bookedSeats").contains("Không bao giờ ghi tên trường")
+                .doesNotContain("đơn riêng");
     }
 
     @Test
